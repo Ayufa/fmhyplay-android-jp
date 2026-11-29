@@ -249,4 +249,9 @@
     <string name="home_documentaries">ドキュメンタリー</string>
     <string name="home_swipe_controls">スワイプで明るさ・音量</string>
     <string name="home_swipe_controls_help">画面の左側を上下にスワイプすると明るさ、右側では音量が変わります</string>
+    <string name="subs_subdl">SubDLキー</string>
+    <string name="subs_subdl_help">subdl.com（アカウント、API）で取得した自分用の無料キーです。SubDLの字幕も検索対象になります。空欄でオフ。</string>
+    <string name="subs_subsource">Subsourceキー</string>
+    <string name="subs_subsource_help">subsource.net（ダッシュボード、API）で取得した自分用の無料キーです。Subsourceの字幕も検索対象になります。空欄でオフ。</string>
+    <string name="subs_key_added">追加しました</string>
 </resources>

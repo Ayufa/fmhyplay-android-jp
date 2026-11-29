@@ -125,4 +125,14 @@
     <string name="player_channels">チャンネル</string>
     <string name="player_more_watch">ほかの作品</string>
     <string name="player_auto_up_to">自動 · 最大 %1$s</string>
+    <string name="player_subs_sync">音声に合わせて同期</string>
+    <string name="player_subs_listening">セリフを聞き取って字幕を合わせています…</string>
+    <string name="player_subs_no_sound">同期に使う音声が聞き取れません（音声はTVまたはスピーカーに直接出力されています）。設定の「字幕」にあるタイミングで調整してください</string>
+    <string name="player_subs_sync_failed">字幕をセリフに合わせられませんでした。設定の「字幕」にあるタイミングで調整してください</string>
+    <string name="player_more_like">似ている作品</string>
+    <string name="cast_ask_title">%1$s からキャストしますか？</string>
+    <string name="cast_ask_play">再生</string>
+    <string name="cast_ask_always">常に許可</string>
+    <string name="cast_ask_decline">拒否</string>
+    <string name="cast_declined">TVが拒否しました</string>
 </resources>
