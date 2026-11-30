@@ -50,19 +50,14 @@ Only the current version is kept here: each `vX.Y.Z` tag publishes the TV and An
 - 日本語化: 文字列リソース571件に追随（新規「ソース」画面の33件を翻訳、改称に伴う21件を変更、削除された13件を除去）。邦題表示（Wikidata）・ジャンル名等の日本語化も従来どおり維持。
 - 上流が git 履歴を作り直したため、当リポジトリも新しい上流履歴を土台に再構築しました（旧履歴はブランチ archive/fmhyplay-line に保全）。
 
-## 2.25.0
+## 2.26.0
 
 ### ✨ New
-- **Subtitles line up with the speech by themselves, in seconds.** When you pick a subtitle file, AnantPlay fetches a few minutes of the video's sound ahead and matches the lines to the voices, also for a file made for another frame rate (one that drifts). It says when it's done; *Subtitles, Sync to audio* runs it again. This works for the site's own subtitle files too. (#35)
-- **More subtitles.** TheSubtitleDB is searched together with OpenSubtitles, no key needed. With your own free key from SubDL or Subsource (*Settings, Player*), theirs join the list too. An episode's file is found inside a whole season's download, and machine-made files are marked AI.
-- **More like this** in the player: titles of the same kind as the one playing. A movie's *More to watch* button opens it, and *More* has it for series and anime.
-- **Ratings on the title page:** IMDb, Rotten Tomatoes and the age rating for your country, and icons for cast, director, country and awards.
-- **Gujarati** on India's language chips (with its own New, Popular and full list), and Gujarati and Punjabi subtitles.
-- **The TV asks before it plays a cast:** *Cast from Pixel 9a?* with Play, Always allow and Decline. A phone you didn't let in can't stop or seek your video either.
+- **Live sports.** Home now starts with a *Live now* row, and the Sports tab lists what is on and what starts in the next 12 hours, with the teams' badges. Pick an event, then the site to watch it on. Your country's sports come first, then the biggest games. The list is the new *Sports events* source: it is added by itself if you use the AnantPlay index (remove it any time in *Settings, Sources*), it is rebuilt every 30 minutes and the app looks for a new one every 15.
+- **Sports channels.** The Sports tab has a row of the sports channels in your playlists: the ones you watched first, then your country's.
+- **Subtitle language.** *Settings, Player, Auto subtitles* is now a list: Off, or the language every video starts with. A site's own subtitle file is picked too when its name says the language. ([#37](https://github.com/AnantPlay/android/issues/37))
 
 ### 🐛 Fixed
-- **Sites that moved to a new address** keep opening titles directly, and stay your pick (7Movies, Atlantic, ShuttleTV and others). Direct links for many more sites come with the title links source.
-- The Sinhalese, Mandarin, Dutch and Catalan lists showed other films.
-- The update download kept going but its progress disappeared after a few seconds; it stays on screen now.
-- IPTV: picking a category or language keeps the remote on that chip instead of jumping to the search box.
-- DLNA: a TV that refuses the video says why, so a report can tell what to fix. (#24)
+- **Live sports streams that stopped with "container malformed".** Some sports sites keep their video as pictures on an image host. AnantPlayer now unpacks them, so those streams play.
+- **A stream only its own site can play no longer leaves a paused page.** When AnantPlayer cannot play a stream ("bad HTTP status"), the site's own player carries on by itself, and that stream is left to the site from then on.
+- **Sources: a dead index link showed its error again and again.** It is tried once, then waits for you, and every added index now says *Remove* beside it. ([#38](https://github.com/AnantPlay/android/issues/38))
