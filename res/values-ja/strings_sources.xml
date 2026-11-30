@@ -33,4 +33,5 @@
     <string name="sources_notice_title">FMHYPlay は AnantPlay になりました</string>
     <string name="sources_notice_msg">サイトとチャンネルは、設定の「ソース」で選んだものから取得するようになりました。あなたの分は自動で追加済みです。</string>
     <string name="sources_notice_open">ソースを開く</string>
+    <string name="sources_type_events">イベント</string>
 </resources>

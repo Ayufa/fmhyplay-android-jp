@@ -254,4 +254,9 @@
     <string name="subs_subsource">Subsourceキー</string>
     <string name="subs_subsource_help">subsource.net（ダッシュボード、API）で取得した自分用の無料キーです。Subsourceの字幕も検索対象になります。空欄でオフ。</string>
     <string name="subs_key_added">追加しました</string>
+    <string name="home_live_now">ライブ中</string>
+    <string name="home_coming_up">まもなく開始</string>
+    <string name="home_live_badge">LIVE</string>
+    <string name="home_event_sites">%1$d サイト</string>
+    <string name="home_sports_channels">スポーツチャンネル</string>
 </resources>
