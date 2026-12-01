@@ -34,4 +34,6 @@
     <string name="sources_notice_msg">サイトとチャンネルは、設定の「ソース」で選んだものから取得するようになりました。あなたの分は自動で追加済みです。</string>
     <string name="sources_notice_open">ソースを開く</string>
     <string name="sources_type_events">イベント</string>
+    <string name="sources_bad_link">ウェブアドレスではありません。example.comのようなサイト名が必要です</string>
+    <string name="sources_not_index">このリンクにはソースの一覧がありません（または接続できませんでした）。リンクを確認してください</string>
 </resources>

@@ -165,7 +165,7 @@ public class WebActivity extends Activity {
             String name = getIntent().getStringExtra("name"), poster = getIntent().getStringExtra("poster");
             if (!History.isTmdb(image) && name != null && poster != null && poster.startsWith("http")
                 && History.same(History.titleOf(o.optString("title"), site)).equals(History.same(name))) image = poster;
-            History.record(site, siteUrl, web.getUrl(), o.optString("title"), image);
+            if (!getIntent().getBooleanExtra("live", false)) History.record(site, siteUrl, web.getUrl(), o.optString("title"), image);
         } catch (Exception ignored) { }
     });
 
@@ -386,13 +386,13 @@ public class WebActivity extends Activity {
         // Anything the app drives from the start (the title's own page, a search for it, an episode) is behind the backdrop from the first frame
         if (playAfterLoad || pendingQuery != null || (show != null && show.series() && getIntent().getIntExtra("episode", 0) > 0))
             step(App.t(Warp.state == Warp.State.CONNECTING ? R.string.web_connecting_warp : R.string.web_step_loading), null);
-        if (!App.tv) addHomeButton(root);   // top right, where the player has it too; a TV has Menu, Back to home
+        if (!App.tv || App.mac) addHomeButton(root);   // top right, where the player has it too; a TV has Menu, Back to home (a PC's mouse needs the button)
         setContentView(root);
         // 90/120 Hz phones would repaint an animated page twice as often for no visible gain: ask for 60 (less heat)
         android.view.WindowManager.LayoutParams wp = getWindow().getAttributes();
         wp.preferredRefreshRate = 60f;
         getWindow().setAttributes(wp);
-        if (App.tv) pointer = new Pointer(this, new Pointer.Host() {
+        if (App.tv && !App.mac) pointer = new Pointer(this, new Pointer.Host() {   // not on a PC: it has its own mouse pointer
             @Override public View target() { return fullscreen != null ? fullscreen : web; }
             @Override public WebView web() { return web; }
             @Override public boolean deliver(KeyEvent e) { return WebActivity.super.dispatchKeyEvent(e); }
@@ -605,9 +605,9 @@ public class WebActivity extends Activity {
         // Keep the page's own player quiet underneath
         web.evaluateJavascript("postMessage({fp:'pause',hold:1},'*');document.querySelectorAll('video,audio').forEach(m=>m.pause());var c=document.getElementById('fp-native');c&&c.remove()", null);
         Intent in = getIntent();
-        startActivityForResult(PlayerActivity.open(this, h.url, h.dash, hd, sniffer.subtitles(), String.valueOf(web.getTitle()))
+        startActivityForResult(PlayerActivity.open(this, h.url, h.dash, hd, sniffer.subtitles(), String.valueOf(web.getTitle())).putExtra("subLabels", new org.json.JSONObject(sniffer.subLabels).toString())
             .putExtra("pageTitle", String.valueOf(web.getTitle())).putExtra("pageUrl", String.valueOf(web.getUrl())).putExtra("site", site)
-            .putExtra("siteUrl", siteUrl).putExtra("image", lastPoster)
+            .putExtra("siteUrl", siteUrl).putExtra("image", lastPoster).putExtra("live", in.getBooleanExtra("live", false))
             .putExtra("imdb", in.getStringExtra("imdb")).putExtra("series", in.getBooleanExtra("series", false))
             .putExtra("season", in.getIntExtra("season", 0)).putExtra("episode", in.getIntExtra("episode", 0)), REQ_PLAY);
     }
@@ -859,6 +859,11 @@ public class WebActivity extends Activity {
                     } catch (Exception ignored) { }
                 });
             } catch (Exception ignored) { }
+        }
+
+        // A frame's player has a subtitle file it has not downloaded (a <track>, its settings): offered like one it did (issue #37)
+        @JavascriptInterface public void subtitle(String url, String label, String page) {
+            if (url.matches("(?i)https?://.+")) sniffer.subtitle(url, label);
         }
 
         // A frame saw a playlist go by (found by its content): treat it like a .m3u8 / .mpd request

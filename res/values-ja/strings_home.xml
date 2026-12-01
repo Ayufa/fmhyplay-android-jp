@@ -259,4 +259,7 @@
     <string name="home_live_badge">LIVE</string>
     <string name="home_event_sites">%1$d サイト</string>
     <string name="home_sports_channels">スポーツチャンネル</string>
+    <string name="aio_help">自分用のAIOMetadataリンク（そのConfigureページで取得）です。タイトルページにはその画像・ロゴ・出演者・年齢レーティングが使われ、ホームにはそのカタログが表示されます。空欄の場合はアプリ標準の公開設定を使います。</string>
+    <string name="aio_bad">このリンクは使えませんでした。設定を保存した後にAIOMetadataから渡されたmanifestリンクを貼り付けてください。</string>
+    <string name="aio_default">組み込み</string>
 </resources>

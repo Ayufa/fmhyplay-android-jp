@@ -58,14 +58,18 @@ Only the current version is kept here: each `vX.Y.Z` tag publishes the TV and An
 - 日本語化: 文字列リソース571件に追随（新規「ソース」画面の33件を翻訳、改称に伴う21件を変更、削除された13件を除去）。邦題表示（Wikidata）・ジャンル名等の日本語化も従来どおり維持。
 - 上流が git 履歴を作り直したため、当リポジトリも新しい上流履歴を土台に再構築しました（旧履歴はブランチ archive/fmhyplay-line に保全）。
 
-## 2.26.0
+## 2.27.2
 
 ### ✨ New
-- **Live sports.** Home now starts with a *Live now* row, and the Sports tab lists what is on and what starts in the next 12 hours, with the teams' badges. Pick an event, then the site to watch it on. Your country's sports come first, then the biggest games. The list is the new *Sports events* source: it is added by itself if you use the AnantPlay index (remove it any time in *Settings, Sources*), it is rebuilt every 30 minutes and the app looks for a new one every 15.
-- **Sports channels.** The Sports tab has a row of the sports channels in your playlists: the ones you watched first, then your country's.
-- **Subtitle language.** *Settings, Player, Auto subtitles* is now a list: Off, or the language every video starts with. A site's own subtitle file is picked too when its name says the language. ([#37](https://github.com/AnantPlay/android/issues/37))
+- **Mac and Windows get the TV layout**: the big-screen Home, rows and title pages, used with the mouse. Web pages keep the round Home button, and the player's rotate button (it turned the window tall) is gone there.
+- **The sites that work come first.** A title's list of sites starts with the ones checked to play in AnantPlayer, with their servers and languages; then the ones that open the episode's own page, then the title's page, then the rest. 4K sites first within each.
+- **Title links checked for the 4K sites**: they open the page that starts playing, not a trailer page, at the sites' current addresses, and six more sites have them. This part reaches every version of the app through Sources.
+- **More like this in the player** shows the same titles as the title page's row.
 
 ### 🐛 Fixed
-- **Live sports streams that stopped with "container malformed".** Some sports sites keep their video as pictures on an image host. AnantPlayer now unpacks them, so those streams play.
-- **A stream only its own site can play no longer leaves a paused page.** When AnantPlayer cannot play a stream ("bad HTTP status"), the site's own player carries on by itself, and that stream is left to the site from then on.
-- **Sources: a dead index link showed its error again and again.** It is tried once, then waits for you, and every added index now says *Remove* beside it. ([#38](https://github.com/AnantPlay/android/issues/38))
+- **Servers and languages from many more sites.** *Servers* now finds the server lists and the audio languages (dubs) in more players: dropdowns, settings menus, menus inside the player, and lists with badges or ping times, read as clean names with no repeats.
+- **Finding the servers no longer leaves the player** for a site's own Settings page.
+- **Picking an episode on a site's page** works on more sites: it waits for the season to switch, finds custom season menus, and opens episodes hidden as spoilers.
+- **Play no longer starts another title**: a site that kept its home page under the player could have its featured title pressed instead.
+- **A site's page no longer goes blank** after its announcement box is closed.
+
