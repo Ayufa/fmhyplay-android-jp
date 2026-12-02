@@ -33,6 +33,8 @@
     <string name="player_restart">最初から再生</string>
     <string name="player_portrait">縦画面</string>
     <string name="player_full_screen">全画面</string>
+    <string name="player_exit_full_screen">全画面を終了</string>
+    <string name="player_full_screen_failed">全画面には最新のAnantPlayインストーラーが必要です</string>
     <string name="player_subs_file">字幕 %1$d (%2$s)</string>
     <string name="player_channel_offline">チャンネルはオフラインです (%1$s)</string>
     <string name="player_cant_play">AnantPlayerで再生できませんでした (%1$s)。ページに戻ります</string>

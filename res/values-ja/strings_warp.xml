@@ -6,4 +6,6 @@
     <string name="warp_dns_auto">自動</string>
     <string name="warp_dns_save">保存</string>
     <string name="warp_dns_msg">WARPがCloudflareを検索する先です。プロバイダーのDNSアドレスはルーターのステータス画面で確認できます。空欄にすると自動（ネットワークのDNSとパブリックDNS）になります。</string>
+    <string name="warp_failed_restart">WARPに接続できませんでした。インターネット接続を確認して、アプリを再起動してください。</string>
+    <string name="net_failed_restart">接続がありません。インターネット接続を確認して、アプリを再起動してください。</string>
 </resources>
