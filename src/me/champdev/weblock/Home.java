@@ -1115,7 +1115,7 @@ public class Home extends Activity {
         List<Catalog.Title> hit = Catalog.cached(type, extra);
         if (hit != null && !(local && hit.isEmpty())) { fillPosters(row, head, hit, extra, moreTab); return; }
         skeleton(row, posterW());
-        App.io.execute(() -> {
+        whenNear((View) row.getParent(), () -> App.io.execute(() -> {
             List<Catalog.Title> list = Catalog.list(type, extra);
             runOnUiThread(() -> {
                 if (id != built) return;
@@ -1125,9 +1125,9 @@ public class Home extends Activity {
                     col.removeView(h);
                     col.removeView((View) row.getParent());
                 }
-                else row.addView(note(App.t(R.string.home_catalog_offline)));
+                else { row.addView(note(App.t(R.string.home_catalog_offline))); App.checkConnection(); }
             });
-        });
+        }));
     }
 
     /** The streaming services of the viewer's country as tiles: each opens what is popular on it (movies or series first, by `kind`) and its brands. */
@@ -1151,7 +1151,7 @@ public class Home extends Activity {
         LinearLayout row = row();
         row.setMinimumHeight(dp(App.tv ? 64 : 54));
         final int id = built;
-        App.io.execute(() -> {
+        whenNear((View) row.getParent(), () -> App.io.execute(() -> {
             List<String[]> tiles = new ArrayList<>();   // {list, brand, name, color}
             if (only == null) for (Catalog.Brand b : Catalog.brands(list)) tiles.add(new String[]{list, b.id, b.name, b.color});
             else for (String[] o : only) for (Catalog.Brand b : Catalog.brands(o[0])) if (b.id.equals(o[1])) tiles.add(new String[]{o[0], b.id, b.name, b.color});
@@ -1161,7 +1161,7 @@ public class Home extends Activity {
                 for (String[] t : tiles)
                     row.addView(platformTile(t[2], t[3], v -> startActivity(new Intent(this, PlatformActivity.class).putExtra("platform", t[0]).putExtra("brand", t[1]))));
             });
-        });
+        }));
     }
 
     /** A service or brand: its name in its own color (no logos: they are trademarks). */
@@ -1559,32 +1559,51 @@ public class Home extends Activity {
         r.addView(more);
     }
 
-    /** The viewer's country by category (under its channel row), then every country, then every category, as slim cards: icon, name, how many. */
+    /**
+     * The viewer's country by category (under its channel row), then every country, then every category, as slim cards: icon, name, how
+     * many. A few hundred cards: added a batch at a time as the end of the page comes near, not all on every redraw.
+     */
     void iptvGroups(String own) {
         int cols = across(5, 2, 230);
         Map<String, List<Iptv.Channel>> byCat = Iptv.groups("cat"), by = Iptv.groups("country");
         List<Iptv.Channel> mine = by.get(own);
+        List<Runnable> adds = new ArrayList<>();
         if (mine != null) {
             Grid local = new Grid(col, cols);
             for (String cat : byCat.keySet()) {   // the categories' own order
                 int n = 0;
                 for (Iptv.Channel c : mine) if (java.util.Arrays.asList(c.cats).contains(cat)) n++;
                 if (n == 0) continue;
-                View card = groupCard(local.cell, Iptv.emoji(cat), JaLabels.iptvCategory(groupName(cat)), n, "country", own);
-                card.setOnClickListener(v -> startActivity(new Intent(this, IptvActivity.class).putExtra("type", "country").putExtra("key", own)
-                    .putExtra("title", own).putExtra("cat", cat)));
-                local.add(card);
+                int count = n;
+                adds.add(() -> {
+                    View card = groupCard(local.cell, Iptv.emoji(cat), JaLabels.iptvCategory(groupName(cat)), count, "country", own);
+                    card.setOnClickListener(v -> startActivity(new Intent(this, IptvActivity.class).putExtra("type", "country").putExtra("key", own)
+                        .putExtra("title", own).putExtra("cat", cat)));
+                    local.add(card);
+                });
             }
         }
-        col.addView(heading(App.t(R.string.home_countries)));
         Grid countries = new Grid(col, cols);
-        if (mine != null) countries.add(groupCard(countries.cell, Iptv.flag(own), own, mine.size(), "country", own));
-        for (Map.Entry<String, List<Iptv.Channel>> e : by.entrySet()) if (!e.getKey().equals(own)) countries.add(groupCard(countries.cell, Iptv.flag(e.getKey()), e.getKey(), e.getValue().size(), "country", e.getKey()));
-        col.addView(heading(App.t(R.string.home_categories)));
+        adds.add(() -> col.addView(heading(App.t(R.string.home_countries))));
+        if (mine != null) adds.add(() -> countries.add(groupCard(countries.cell, Iptv.flag(own), own, mine.size(), "country", own)));
+        for (Map.Entry<String, List<Iptv.Channel>> e : by.entrySet())
+            if (!e.getKey().equals(own)) adds.add(() -> countries.add(groupCard(countries.cell, Iptv.flag(e.getKey()), e.getKey(), e.getValue().size(), "country", e.getKey())));
         Grid cats = new Grid(col, cols);
+        adds.add(() -> col.addView(heading(App.t(R.string.home_categories))));
         int working = Iptv.working().size();
-        if (working > 0) cats.add(groupCard(cats.cell, "\u2705", App.t(R.string.home_working_channels), working, "working", ""));
-        for (Map.Entry<String, List<Iptv.Channel>> e : byCat.entrySet()) cats.add(groupCard(cats.cell, Iptv.emoji(e.getKey()), JaLabels.iptvCategory(groupName(e.getKey())), e.getValue().size(), "cat", e.getKey()));
+        if (working > 0) adds.add(() -> cats.add(groupCard(cats.cell, "\u2705", App.t(R.string.home_working_channels), working, "working", "")));
+        for (Map.Entry<String, List<Iptv.Channel>> e : byCat.entrySet())
+            adds.add(() -> cats.add(groupCard(cats.cell, Iptv.emoji(e.getKey()), JaLabels.iptvCategory(groupName(e.getKey())), e.getValue().size(), "cat", e.getKey())));
+        inBatches(adds, 30, built);
+    }
+
+    /** Runs `adds` (each puts views at the end of the page) 30 at a time: the next batch once the end of the page comes near. */
+    void inBatches(List<Runnable> adds, int batch, int id) {
+        for (Runnable r : adds.subList(0, Math.min(batch, adds.size()))) r.run();
+        if (adds.size() <= batch) return;
+        View end = new View(this);
+        col.addView(end, new LinearLayout.LayoutParams(-1, 1));
+        whenNear(end, () -> { col.removeView(end); if (id == built) inBatches(adds.subList(batch, adds.size()), batch, id); });
     }
 
     View groupCard(int w, String icon, String label, int n, String type, String key) {
@@ -3117,24 +3136,32 @@ public class Home extends Activity {
     /** Whether this screen loads pictures as they come near the screen (a recycling grid loads its own way). */
     boolean lazyImages() { return true; }
 
-    final List<Object[]> lazy = new ArrayList<>();   // {the picture's view, what starts its load}
+    final List<Object[]> lazy = new ArrayList<>();   // {the view (a card's picture, a row), what starts its load}
 
-    /** Starts the pictures whose views are on screen or within half a screen of it. Runs after every layout and scroll. */
+    /** Runs `load` once `near` is on screen or within half a screen of it: a row asks for its list only when you get close to it. */
+    void whenNear(View near, Runnable load) {
+        lazy.add(new Object[]{near, load});
+        near.post(this::checkLazy);
+    }
+
+    /** Starts the pictures (and rows) whose views are on screen or within half a screen of it. Runs after every layout and scroll. */
     void checkLazy() {
         if (lazy.isEmpty()) return;
         android.util.DisplayMetrics dm = getResources().getDisplayMetrics();
         int[] at = new int[2];
+        List<Runnable> ready = new ArrayList<>();   // run after the walk: one may add a new check (the next batch of cards)
         for (java.util.Iterator<Object[]> it = lazy.iterator(); it.hasNext(); ) {
             Object[] o = it.next();
-            ImageView v = (ImageView) o[0];
-            if (!v.isAttachedToWindow()) { it.remove(); continue; }   // its card is gone (the page was rebuilt)
+            View v = (View) o[0];
+            if (!v.isAttachedToWindow()) { it.remove(); continue; }   // its card or row is gone (the page was rebuilt)
             if (v.getWidth() == 0 || !v.isShown()) continue;
             v.getLocationOnScreen(at);
             if (at[0] > dm.widthPixels * 3 / 2 || at[0] + v.getWidth() < -dm.widthPixels / 2
                 || at[1] > dm.heightPixels * 3 / 2 || at[1] + v.getHeight() < -dm.heightPixels / 2) continue;
             it.remove();
-            ((Runnable) o[1]).run();
+            ready.add((Runnable) o[1]);
         }
+        for (Runnable r : ready) r.run();
     }
 
     void startLoad(ImageView into, String url, View placeholder, int min, String key) {
