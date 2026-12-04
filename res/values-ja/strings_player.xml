@@ -117,6 +117,7 @@
     <string name="player_subs_failed">字幕ファイルを読み込めませんでした</string>
     <string name="player_subs_translating">字幕の準備がまだできていません。まもなく再試行します</string>
     <string name="player_subs_synced">字幕を同期しました (%1$s)</string>
+    <string name="player_subs_syncing">字幕を同期中…</string>
     <string name="player_skipped_intro">イントロをスキップしました</string>
     <string name="player_skipped_recap">リキャップをスキップしました</string>
     <string name="player_play">再生</string>

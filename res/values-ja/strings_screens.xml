@@ -136,4 +136,10 @@
     <string name="iptv_restore_all">すべて復元（%1$d件）</string>
     <string name="iptv_restored">%1$s をリストに戻しました</string>
     <string name="iptv_restored_all">%1$s件のチャンネルをリストに戻しました</string>
+    <string name="title_resume_on">%1$s で続きから再生 · %2$s</string>
+    <string name="title_resume_ep_on">%2$s で %1$s を続きから再生</string>
+    <string name="title_restart">最初から</string>
+    <string name="title_move">移動</string>
+    <string name="title_move_tv">左右で移動、OKで決定</string>
+    <string name="title_move_phone">移動先の手前にあるサイトをタップ</string>
 </resources>
