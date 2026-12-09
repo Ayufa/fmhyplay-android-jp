@@ -124,6 +124,8 @@
     <string name="player_pause">一時停止</string>
     <string name="player_sub_dub">字幕 / 吹替: %1$s</string>
     <string name="player_home">ホーム</string>
+    <string name="player_site_player">サイトのプレイヤーを使う</string>
+    <string name="player_site_player_toast">AnantPlayer はオフです：動画はサイト上で再生されます。再びオンにするには「設定」→「プレイヤー」から</string>
     <string name="player_more">その他</string>
     <string name="player_channels">チャンネル</string>
     <string name="player_more_watch">ほかの作品</string>

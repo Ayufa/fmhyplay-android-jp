@@ -58,6 +58,18 @@ final class Catalog {
 
         boolean series() { return type.equals("series"); }
 
+        /**
+         * Not out yet: its release day (a movie's cinema release, a series' first episode) is still ahead, or, with no day known,
+         * its year is. Such a title is left out of every list, the row on top of Home and search included; what the viewer
+         * saved (My list, history) and a title page opened by its link are not lists.
+         */
+        boolean upcoming() { return upcoming(java.time.LocalDate.now()); }
+
+        boolean upcoming(java.time.LocalDate today) {
+            if (released.length() >= 10) return released.substring(0, 10).compareTo(today.toString()) > 0;   // ISO dates sort as text
+            return startYear(year) > today.getYear();
+        }
+
         boolean tagged(String tag) { return (" " + tags + " ").contains(" " + tag + " "); }
 
         String kind() { return anime ? "アニメ" : series() ? "TVシリーズ" : "映画"; }
@@ -166,7 +178,7 @@ final class Catalog {
             } catch (JSONException ignored) { }
         }
         if (!any) return null;
-        List<Title> list = new ArrayList<>(out.values());
+        List<Title> list = released(new ArrayList<>(out.values()));
         if (diskOnly) JaTitles.applyCached(list); else JaTitles.enrich(list);
         return list;
     }
@@ -380,7 +392,7 @@ final class Catalog {
                 out.add(t);
             }
         } catch (JSONException ignored) { }
-        return out;
+        return released(out);
     }
 
     /** A wide picture for a title: its own, else Cinemeta's by IMDb id ("" when there is no id to ask by). */
@@ -559,6 +571,19 @@ final class Catalog {
         return String.join(", ", out);
     }
 
+    /**
+     * Takes out what is not out yet (Title.upcoming). A list whose titles carry their release day (four in five or more) also
+     * loses this year's titles that have none: announced, no day set yet. A list without days (anime, some addons) is judged
+     * by the year alone, or everything new in it would go.
+     */
+    static <L extends List<Title>> L released(L list) {
+        int dated = 0, year = java.time.LocalDate.now().getYear();
+        for (Title t : list) if (t.released.length() >= 10) dated++;
+        boolean days = dated * 5 >= list.size() * 4;
+        list.removeIf(t -> t.upcoming() || days && t.released.length() < 10 && startYear(t.year) == year);
+        return list;
+    }
+
     static List<Title> parseList(String json, String type) {
         List<Title> out = new ArrayList<>();
         try {
@@ -568,7 +593,7 @@ final class Catalog {
                 if (!t.id.isEmpty() && !t.name.isEmpty()) out.add(t);
             }
         } catch (JSONException ignored) { }
-        return out;
+        return released(out);
     }
 
     static Title parse(JSONObject o, String type) throws JSONException {
@@ -692,6 +717,8 @@ final class Catalog {
     static final String BRAND_PAGES = "https://raw.githubusercontent.com/AnantPlay/scraper/main/brands/";
     /** A list's `extra` for one of them: BRAND + "marvel/movie", a later page "...&skip=200". */
     static final String BRAND = "brand=";
+    /** The 18+ tab's Erotic list: the scraper's list of that name (the built-in catalog has no such genre), + "movie" or "series". */
+    static final String EROTIC = BRAND + "erotic/";
 
     /** One file of a brand's whole list; an empty page past its end; null when the first can't be had. */
     static List<Title> brandPage(String extra, boolean diskOnly) {
@@ -798,13 +825,14 @@ final class Catalog {
         return out;
     }
 
-    /** One title of the scraper's files (collections.json, languages/*.json); null without an IMDb id or a name. */
+    /** One title of the scraper's files (collections.json, languages/*.json); null without an IMDb id or a name, or when it is not out yet. */
     static Title brandTitle(JSONObject x) throws JSONException {
         Title t = new Title();
         t.id = x.optString("id");
         t.type = x.optString("type").equals("series") ? "series" : "movie";
         t.name = x.optString("name");
         t.year = x.optString("year");
+        t.released = x.optString("date");   // "2026-10-02" (the scraper leaves out what was not out when it ran)
         t.poster = x.optString("poster");
         t.tmdb = x.optString("tmdb");
         t.rating = x.optString("rating");
@@ -812,7 +840,7 @@ final class Catalog {
         t.votes = x.optInt("votes");
         JSONArray tags = x.optJSONArray("tags");
         if (tags != null) t.tags = tags.join(" ").replace("\"", "");
-        return t.id.startsWith("tt") && !t.name.isEmpty() ? t : null;
+        return t.id.startsWith("tt") && !t.name.isEmpty() && !t.upcoming() ? t : null;
     }
 
     // ---- My list ----

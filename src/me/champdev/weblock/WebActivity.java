@@ -117,6 +117,7 @@ public class WebActivity extends Activity {
     ProgressBar progress;
     TextView status;
     String site, siteUrl;
+    boolean adultSite;   // an 18+ site: the floating home button shows, and goes to the 18+ tab
     volatile String lastClicked, lastPoster, pagePoster;
     volatile long lastPosterAt;
     volatile long lastClickedAt;
@@ -155,7 +156,9 @@ public class WebActivity extends Activity {
     int searchTries;
 
     static Intent open(Context c, String site, String siteUrl, String url) {
-        return new Intent(c, WebActivity.class).putExtra("site", site).putExtra("siteUrl", siteUrl).putExtra("url", url);
+        Intent i = new Intent(c, WebActivity.class).putExtra("site", site).putExtra("siteUrl", siteUrl).putExtra("url", url);
+        if (Sites.adultSite(url) || Sites.adultSite(siteUrl)) i.putExtra("adult", true);   // the floating home button's way back to the 18+ tab
+        return i;
     }
 
     final Runnable capture = () -> web.evaluateJavascript(CAPTURE, json -> {
@@ -300,6 +303,7 @@ public class WebActivity extends Activity {
         active = this;
         site = getIntent().getStringExtra("site");
         siteUrl = getIntent().getStringExtra("siteUrl");
+        adultSite = getIntent().getBooleanExtra("adult", false) || Sites.adultSite(siteUrl) || Sites.adultSite(getIntent().getStringExtra("url"));
         pendingQuery = getIntent().getStringExtra("q");
         pendingPick = pendingQuery;
         playAfterLoad = getIntent().getBooleanExtra("play", false);   // the title's own page, opened from the catalog
@@ -388,7 +392,7 @@ public class WebActivity extends Activity {
         // Anything the app drives from the start (the title's own page, a search for it, an episode) is behind the backdrop from the first frame
         if (playAfterLoad || pendingQuery != null || (show != null && show.series() && getIntent().getIntExtra("episode", 0) > 0))
             step(App.t(Warp.state == Warp.State.CONNECTING ? R.string.web_connecting_warp : R.string.web_step_loading), null);
-        if (!App.tv || App.mac) addHomeButton(root);   // top right, where the player has it too; a TV has Menu, Back to home (a PC's mouse needs the button)
+        if (!App.tv || App.mac || adultSite) addHomeButton(root);   // top right, where the player has it too; a TV has Menu, Back to home (a PC's mouse needs the button)
         setContentView(root);
         // 90/120 Hz phones would repaint an animated page twice as often for no visible gain: ask for 60 (less heat)
         android.view.WindowManager.LayoutParams wp = getWindow().getAttributes();
@@ -429,7 +433,8 @@ public class WebActivity extends Activity {
         if (android.os.Build.VERSION.SDK_INT >= 33) s.setAlgorithmicDarkeningAllowed(true);
         else if (android.os.Build.VERSION.SDK_INT >= 29) s.setForceDark(WebSettings.FORCE_DARK_ON);
         // Look like plain Chrome so sites don't block the embedded browser
-        s.setUserAgentString(s.getUserAgentString().replace("; wv", "").replace(" Version/4.0", ""));
+        s.setUserAgentString(App.tv && adultSite ? "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36"   // 18+ sites on a TV: their desktop pages
+            : s.getUserAgentString().replace("; wv", "").replace(" Version/4.0", ""));
         CookieManager.getInstance().setAcceptThirdPartyCookies(web, true);
 
         web.setWebViewClient(new WebViewClient() {
@@ -452,8 +457,11 @@ public class WebActivity extends Activity {
             @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
                 sniffer.request(r.getUrl().toString(), r.getRequestHeaders());
                 String host = r.getUrl().getHost();
-                if (host == null || r.isForMainFrame() || !AdBlock.enabled() || !AdBlock.blocked(host) || sameSite("https://" + host, siteUrl)) return null;
-                return new WebResourceResponse("text/plain", "utf-8", new ByteArrayInputStream(new byte[0]));
+                if (host == null || r.isForMainFrame()) return null;
+                if (AdBlock.enabled() && AdBlock.blocked(host) && !sameSite("https://" + host, siteUrl))
+                    return new WebResourceResponse("text/plain", "utf-8", new ByteArrayInputStream(new byte[0]));
+                // the desktop runtimes cannot put an answer in place of the real one (an empty one only blocks the host)
+                return light() && !App.mac ? lighter(r.getUrl(), r.getRequestHeaders()) : null;
             }
 
             @Override public void onPageStarted(WebView v, String url, Bitmap f) { mainNavAt = SystemClock.uptimeMillis(); pageError = false; }
@@ -574,6 +582,38 @@ public class WebActivity extends Activity {
     int scanGen, listsGen;   // the newest scan asked for, and the scan the Servers / Quality lists come from
     final Runnable waitedHandoff = () -> { handoffWaiting = false; if (resumed && !isFinishing() && !holdForEpisode && sniffer.best() != null) playNative(); };
 
+    // ---- Light pages (Settings, Sites): the heavy things a site loads that nobody watches ----
+
+    static boolean light() {
+        return App.prefs.getBoolean("lightPages", true);
+    }
+
+    static final byte[] BLANK_GIF = Base64.decode("R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7", Base64.DEFAULT);
+
+    /**
+     * Any WebView thread. GIFs become one clear pixel (the page keeps its layout, no broken picture), and a film picture asked for at
+     * its full size from the movie database's image server (several MB each, a page shows dozens) comes 1280 wide. Null = as asked.
+     * The rest of the engine is in frame.js: motion that ends at once, and background videos that never download.
+     */
+    static WebResourceResponse lighter(Uri u, Map<String, String> headers) {
+        String path = String.valueOf(u.getPath()).toLowerCase(java.util.Locale.ROOT);
+        // only a GIF the page shows as a picture (an <img> asks with "Accept: image/..."): stream servers name video pieces
+        // .gif or .png too, and a player's script asks for those with "Accept: */*". The video itself is never touched here
+        String accept = null;
+        if (headers != null) for (Map.Entry<String, String> h : headers.entrySet()) if ("accept".equalsIgnoreCase(h.getKey())) accept = h.getValue();
+        if (path.endsWith(".gif")) return accept != null && accept.startsWith("image/") ? new WebResourceResponse("image/gif", null, new ByteArrayInputStream(BLANK_GIF)) : null;
+        if (!"image.tmdb.org".equals(u.getHost()) || !path.startsWith("/t/p/original/")) return null;
+        try {
+            java.net.HttpURLConnection c = Warp.connect(u.toString().replace("/t/p/original/", "/t/p/w1280/"), Warp.proxyFor(u.getHost()), 8000, 15000);
+            if (c.getResponseCode() != 200) { c.disconnect(); return null; }
+            String mime = c.getContentType() == null ? "image/jpeg" : c.getContentType().replaceAll(";.*", "").trim();
+            return new WebResourceResponse(mime, null, 200, "OK",
+                Collections.singletonMap("Access-Control-Allow-Origin", "*"), c.getInputStream());
+        } catch (Exception e) {
+            return null;   // the full size, then
+        }
+    }
+
     /**
      * Stream hosts that let only their own page play (a server that answers a browser and refuses any other player, or video packed
      * in a way this version cannot read): never handed over by itself. Kept per app version: the next one may have learned to play it.
@@ -582,9 +622,18 @@ public class WebActivity extends Activity {
         return App.prefs.getStringSet("pageOnly", java.util.Collections.<String>emptySet()).contains(pageKey(url));
     }
 
+    /** By registrable domain, not host: these CDNs rotate hostnames per video (phncdn, xvideos-cdn numbered hosts), so a per-host memory never matches the next video. */
     static String pageKey(String url) {
-        return Uri.parse(url).getHost() + "@" + Update.installed();
+        return domainOf(url) + "@" + Update.installed();
     }
+
+    static String domainOf(String url) {
+        String host = String.valueOf(Uri.parse(url).getHost());
+        String[] parts = host.split("\\.");
+        return parts.length >= 2 ? parts[parts.length - 2] + "." + parts[parts.length - 1] : host;
+    }
+
+    final java.util.Map<String, Integer> failCounts = new java.util.HashMap<>();   // expired signed streams per domain this visit: two in a row leave that domain to its page player
 
     /** Remember (or forget, once it played in the app's player) that a stream's host is for its own page only. */
     static void pageOnly(String url, boolean on) {
@@ -610,7 +659,7 @@ public class WebActivity extends Activity {
         web.evaluateJavascript("postMessage({fp:'pause',hold:1},'*');document.querySelectorAll('video,audio').forEach(m=>m.pause());var c=document.getElementById('fp-native');c&&c.remove()", null);
         Intent in = getIntent();
         startActivityForResult(PlayerActivity.open(this, h.url, h.dash, hd, sniffer.subtitles(), String.valueOf(web.getTitle())).putExtra("subLabels", new org.json.JSONObject(sniffer.subLabels).toString())
-            .putExtra("pageTitle", String.valueOf(web.getTitle())).putExtra("pageUrl", String.valueOf(web.getUrl())).putExtra("site", site)
+            .putExtra("pageTitle", String.valueOf(web.getTitle())).putExtra("pageUrl", String.valueOf(web.getUrl())).putExtra("site", site).putExtra("adult", adultSite)
             .putExtra("siteUrl", siteUrl).putExtra("image", pagePoster == null || pagePoster.isEmpty() ? lastPoster : pagePoster).putExtra("live", in.getBooleanExtra("live", false))
             .putExtra("imdb", in.getStringExtra("imdb")).putExtra("series", in.getBooleanExtra("series", false))
             .putExtra("tmdb", in.getStringExtra("tmdb")).putExtra("anime", in.getBooleanExtra("anime", false)).putExtra("fromStart", in.getBooleanExtra("fromStart", false))
@@ -946,6 +995,15 @@ public class WebActivity extends Activity {
             Pointer.videoAt = SystemClock.uptimeMillis();
         }
 
+        /** An 18+ site: frame.js confirms its age gate, skips its ads and starts its video (on no other site). */
+        @JavascriptInterface public boolean adultSite() {
+            return adultSite;
+        }
+
+        @JavascriptInterface public boolean lightPages() {
+            return light();
+        }
+
         @JavascriptInterface public boolean cleanVideo() {
             return App.prefs.getBoolean("cleanvideo", true);
         }
@@ -993,13 +1051,25 @@ public class WebActivity extends Activity {
                 getIntent().removeExtra("episode");
             }
             web.evaluateJavascript(CHIP, null);
-            if (res == PlayerActivity.RESULT_FAILED) {
-                // The player could not play it: the site's own player carries on (it was held still for ours), and a stream whose
-                // server refused ours is left to the page from now on
+            if (res == PlayerActivity.RESULT_FAILED || res == PlayerActivity.RESULT_SITE) {
+                // The player could not play it, or was turned off: the site's own player carries on (it was held still for ours),
+                // from where ours stopped; a stream whose server refused ours is left to the page from now on
                 Sniffer.Hit h = sniffer.lastSeen();
                 if (h != null && data != null && data.getBooleanExtra("refused", false)) pageOnly(h.url, true);
-                web.evaluateJavascript("postMessage({fp:'play'},'*')", null);
-            } else if (pendingServer == null) web.evaluateJavascript("postMessage({fp:'pause'},'*')", null);
+                else if (h != null && data != null && data.getBooleanExtra("expired", false)) {
+                    // the signed address died (410: minted for another network address, or out of time): forget just it and watch for the next one the page fetches
+                    sniffer.drop(h.url);
+                    sniffer.fresh();
+                    String domain = domainOf(h.url);
+                    if (failCounts.merge(domain, 1, Integer::sum) >= 2) pageOnly(h.url, true);
+                }
+                long at = res == PlayerActivity.RESULT_SITE && data != null ? data.getLongExtra("at", 0) / 1000 : 0;
+                web.evaluateJavascript("postMessage({fp:'play',at:" + at + "},'*')", null);
+            } else {
+                Sniffer.Hit h = sniffer.lastSeen();
+                if (h != null) failCounts.remove(domainOf(h.url));   // it played: the domain is fine again
+                if (pendingServer == null) web.evaluateJavascript("postMessage({fp:'pause'},'*')", null);
+            }
             return;
         }
         if (req != REQ_FILE || fileCb == null) return;
@@ -1056,6 +1126,9 @@ public class WebActivity extends Activity {
             items.add(App.t(pointer.on ? R.string.web_to_focus : R.string.web_to_pointer));
             acts.add(() -> { pointer.okSwitched = false; pointer.switchMode(); });
         }
+        boolean lite = light();
+        items.add(App.t(R.string.home_light_pages) + ": " + App.t(lite ? R.string.home_on : R.string.home_off));
+        acts.add(() -> { App.prefs.edit().putBoolean("lightPages", !lite).apply(); web.reload(); });
         boolean clean = App.prefs.getBoolean("cleanvideo", true);
         items.add(App.t(clean ? R.string.web_smooth_on : R.string.web_smooth_off));
         acts.add(() -> { App.prefs.edit().putBoolean("cleanvideo", !clean).apply(); toast(App.t(clean ? R.string.web_smooth_off_toast : R.string.web_smooth_on_toast)); });
@@ -1144,7 +1217,7 @@ public class WebActivity extends Activity {
         bg.setColor(0x99000000);   // darker than the player's: pages are bright
         b.setBackground(bg);
         b.setContentDescription(App.t(R.string.player_home));
-        b.setOnClickListener(v -> Home.goHome(this));
+        b.setOnClickListener(v -> { if (adultSite) Home.goMature(this); else Home.goHome(this); });
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(size, size, Gravity.TOP | Gravity.END);
         lp.setMargins(0, Home.dp(this, 10) + (urlBar == null ? 0 : urlBar.getLayoutParams().height), Home.dp(this, 16), 0);
         root.addView(b, lp);

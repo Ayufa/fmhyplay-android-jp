@@ -6,6 +6,7 @@
     <string name="home_tab_sports">スポーツ</string>
     <string name="home_tab_anime">アニメ</string>
     <string name="home_tab_iptv">IPTV</string>
+    <string name="home_tab_mature">18+</string>
     <string name="home_tab_settings">設定</string>
     <string name="home_continue_watching">続きから見る</string>
     <string name="home_favorites_heart">"♥  お気に入り"</string>
@@ -124,8 +125,23 @@
     <string name="home_clear_mylist_title">マイリストを消去しますか？</string>
     <string name="home_clear_mylist_msg">保存した %1$d 件のタイトルをすべて削除します。</string>
     <string name="home_mylist_cleared">マイリストを消去しました</string>
-    <string name="home_adult">アダルトチャンネル</string>
-    <string name="home_adult_help">IPTVタブにアダルトカテゴリを表示します。初期設定はオフです。</string>
+    <string name="home_mature_holding">長押し中… %1$d</string>
+    <string name="home_mature_taps_left">あと %1$d 回タップ</string>
+    <string name="home_mature_perm_on">18+ を常にオン</string>
+    <string name="home_mature_perm_off">18+ を常にオフ</string>
+    <string name="home_mature_lock">18+ をロック</string>
+    <string name="home_mature_none">まだ18+のコンテンツが追加されていません。右上の「ソース」を押して、インデックスのアダルト行を追加してください。</string>
+    <string name="home_adult_iptv">ライブチャンネル</string>
+    <string name="home_adult_live_videos">ライブと動画</string>
+    <string name="home_adult_others">その他の動画</string>
+    <string name="home_tab_series">シリーズ</string>
+    <string name="home_adult_sites">サイト</string>
+    <string name="home_adult_videos">動画</string>
+    <string name="home_mature_sites_none">アダルトサイトがここに表示されます。</string>
+    <string name="home_native_player">AnantPlayer</string>
+    <string name="home_native_player_help">サイトで再生が始まった動画は AnantPlayer に切り替わります。オフにするとサイト側のプレイヤーのままになりますが、ページ上の AnantPlayer ボタンを押せば切り替えられます。</string>
+    <string name="home_light_pages">軽量ページ</string>
+    <string name="home_light_pages_help">サイトが速く開きます：アニメーションGIFをスキップし、背景動画とプレビュー動画をダウンロードせず、モーション効果を即座に終了させ、大きな映画の画像を小さくします。サイトの表示がおかしい場合はオフにしてください。</string>
     
     <string name="home_none">なし</string>
     

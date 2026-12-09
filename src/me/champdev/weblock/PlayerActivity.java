@@ -93,13 +93,14 @@ public class PlayerActivity extends Activity {
     long hideAt;
     LinearLayout chipRow, centerRow;
     final List<LinearLayout> chips = new ArrayList<>();
-    LinearLayout chipCast, chipRotate, chipEpisodes, chipPrev, chipNext, chipDub, chipServers, chipQuality, chipSubs, chipSpeed, chipDownload, chipMore;
+    LinearLayout chipCast, chipRotate, chipEpisodes, chipPrev, chipNext, chipDub, chipServers, chipQuality, chipSubs, chipSpeed, chipDownload, chipMore, chipHome;
     boolean qualityInMore, downloadInMore;   // phone: the row is narrow, so these two (picked now and then) are in More
     boolean audioFromPage;   // the language button lists the page's languages (Sub / Dub, English / Hindi), not the stream's audio tracks
     Catalog.Title seriesInfo;   // the series playing, with its episodes (for Episodes and Next)
     View panel;                 // the Episodes list, over the video
     boolean shelfOpen;          // the panel is the strip of cards along the bottom (the controls stay on with it)
     TextView skipBtn;           // Skip intro / Skip recap / Next episode, over the picture
+    ImageView adultHome;        // the floating home button in an adult stream: always on screen, top right
     TextView tip;               // the name of the button the remote is on (icons only otherwise)
     View tipFor;                // the button the label above is showing the name of
     final SpeechMeter meter = new SpeechMeter();   // how loud the dialogue is, every 0.1 s (subtitle auto-sync)
@@ -166,7 +167,12 @@ public class PlayerActivity extends Activity {
         Subs.delayMs = 0;   // timing belongs to one video
         // The manifest says fullUser: a phone opens the player the way it is held (no landscape flash), a TV is landscape anyway.
         // The Full screen button turns a phone by hand.
-        if (getIntent().hasExtra("mime")) sibs = Iptv.siblings(channel());   // a live channel: its neighbours
+        if (getIntent().hasExtra("mime")) {   // a channel: the row or filtered grid it was picked from, else its category's neighbours
+            List<Iptv.Channel> from = Iptv.pickedFrom;
+            boolean in = false;
+            if (from != null) for (Iptv.Channel c : from) in |= c.url.equals(channel());
+            sibs = in && from.size() > 1 ? from : Iptv.siblings(channel());
+        }
         buildUi();
         routeThroughWarp();
         startPlayer(url);
@@ -538,7 +544,7 @@ public class PlayerActivity extends Activity {
         titles.addView(epLine);
         top.addView(titles, new LinearLayout.LayoutParams(0, -2, 1));
         if (!App.tv || App.mac) {   // a TV has More, Home; a PC's mouse needs the button
-            ImageView house = circle(R.drawable.ic_p_home, 40, () -> Home.goHome(this));
+            ImageView house = circle(R.drawable.ic_p_home, 40, () -> { if (getIntent().getBooleanExtra("adult", false)) Home.goMature(this); else Home.goHome(this); });
             top.addView(house);
         }
         overlay.addView(top, new FrameLayout.LayoutParams(-1, -2, Gravity.TOP));
@@ -567,6 +573,8 @@ public class PlayerActivity extends Activity {
         seek.setPadding(dp(14), dp(14), dp(14), dp(14));   // a finger-sized strip to grab
         seek.setProgressTintList(android.content.res.ColorStateList.valueOf(Home.ACCENT));
         seek.setThumbTintList(android.content.res.ColorStateList.valueOf(Home.ACCENT));
+        seek.setSecondaryProgressTintList(android.content.res.ColorStateList.valueOf(0x80FFFFFF));   // what is buffered ahead: plain to see
+        seek.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(0x40FFFFFF));
         seek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override public void onProgressChanged(SeekBar s, int p, boolean user) {
                 if (user) pending = p;
@@ -612,6 +620,7 @@ public class PlayerActivity extends Activity {
         chipCast = chip(R.drawable.ic_p_cast, () -> { if (casting != null) openRemote(); else pickTv(); });
         chipRotate = chip(R.drawable.ic_p_fullscreen, () -> { if (App.mac) pcFullScreen(!pcFull); else setRequestedOrientation(landscape()
             ? android.content.pm.ActivityInfo.SCREEN_ORIENTATION_USER_PORTRAIT : android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE); });
+        chipHome = chip(R.drawable.ic_p_home, () -> Home.goMature(this));   // a TV's way back to the 18+ tab: in the row the remote reaches
         bar.addView(chipRow, new LinearLayout.LayoutParams(-1, -2));
         overlay.addView(bar, new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM));
         controls = overlay;
@@ -656,6 +665,15 @@ public class PlayerActivity extends Activity {
         skp.setMargins(0, 0, dp(24), dp(150));
         root.addView(skipBtn, skp);
 
+        if (getIntent().getBooleanExtra("adult", false) && (!App.tv || App.mac)) {   // touch and mouse; a TV has the Home chip in the row
+            adultHome = circle(R.drawable.ic_p_home, 40, () -> Home.goMature(this));
+            adultHome.setFocusable(true);
+            adultHome.setContentDescription(App.t(R.string.player_home));
+            FrameLayout.LayoutParams hp = new FrameLayout.LayoutParams(dp(40), dp(40), Gravity.TOP | Gravity.END);
+            hp.setMargins(0, dp(14), dp(16), 0);
+            root.addView(adultHome, hp);
+        }
+
         // The debug overlay: monospace, a panel down the whole right edge, never takes a touch (the controls under it still work)
         debug = new TextView(this);
         debug.setTypeface(android.graphics.Typeface.MONOSPACE);
@@ -680,6 +698,7 @@ public class PlayerActivity extends Activity {
             cutTop = t;
             cutRight = r;
             debug.setPadding(dp(8), dp(10) + t, dp(8) + r, dp(10) + bt);   // clear of a camera cutout and the bottom edge
+            if (adultHome != null) ((FrameLayout.LayoutParams) adultHome.getLayoutParams()).setMargins(l, dp(14) + t, dp(16) + r, 0);
             int pad2 = dp(16);
             topBar.setPadding(dp(4) + l, dp(10) + t, pad2 + r, dp(26));
             bottomBar.setPadding(pad2 + l, dp(30), pad2 + r, dp(10) + bt);
@@ -1070,6 +1089,7 @@ public class PlayerActivity extends Activity {
         boolean full = App.mac ? pcFull : landscape();
         ((ImageView) chipRotate.getChildAt(0)).setImageResource(full ? R.drawable.ic_p_fullscreen_exit : R.drawable.ic_p_fullscreen);
         show(chipRotate, !App.tv || PC_CAN_FULL, App.t(!full ? R.string.player_full_screen : App.mac ? R.string.player_exit_full_screen : R.string.player_portrait));
+        show(chipHome, App.tv && !App.mac && getIntent().getBooleanExtra("adult", false), App.t(R.string.player_home));
         qualityInMore = !App.tv && chipQuality.getVisibility() == View.VISIBLE;
         downloadInMore = !App.tv && chipDownload.getVisibility() == View.VISIBLE;
         if (qualityInMore) chipQuality.setVisibility(View.GONE);
@@ -1210,6 +1230,7 @@ public class PlayerActivity extends Activity {
     }
 
     static final int RESULT_FAILED = RESULT_FIRST_USER;   // the player gave up on the stream (Back is RESULT_CANCELED)
+    static final int RESULT_SITE = RESULT_FIRST_USER + 1;   // the user turned AnantPlayer off here: the page's player carries on ("at" = ms)
 
     void startPlayer(String url) {
         Log.i(TAG, "stream " + url + " headers " + getIntent().getStringExtra("headers"));
@@ -1356,13 +1377,14 @@ public class PlayerActivity extends Activity {
 
             @Override public void onPlayerError(PlaybackException e) {
                 Log.w(TAG, "playback error", e);
-                boolean refused = false;   // only the stream's own page can play it: the server said no to this player (401, 403), or what came is not video
+                boolean refused = false, expired = false;   // only the stream's own page can play it: the server said no to this player (401, 403), or what came is not video; expired: its signed address died (410, minted for another network address or out of time)
                 int status = 0;            // the server's answer, for the message: 403 (a token ran out) and 451 (blocked where you are) need different fixes
                 // which request failed and how: the answer's status, its address and what was sent with it
                 for (Throwable c = e.getCause(); c != null; c = c.getCause()) {
                     if (c instanceof androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException) {
                         androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException r = (androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException) c;
                         refused |= r.responseCode == 401 || r.responseCode == 403;
+                        expired |= r.responseCode == 410;
                         status = r.responseCode;
                         Log.w(TAG, "FAILED " + r.responseCode + " " + r.dataSpec.uri + " sent " + r.dataSpec.httpRequestHeaders.keySet() + " + " + getIntent().getStringExtra("headers")
                             + " answer " + r.headerFields.get("content-type") + " server " + r.headerFields.get("server"));
@@ -1374,7 +1396,7 @@ public class PlayerActivity extends Activity {
                 // a channel that fails once stays listed (a stream can be down for a while, or fail on this device only); only the background check hides one
                 Toast.makeText(PlayerActivity.this, App.t(getIntent().hasExtra("mime") ? R.string.player_channel_offline : R.string.player_cant_play, status > 0 ? "HTTP " + status : e.getErrorCodeName()),
                     Toast.LENGTH_LONG).show();
-                setResult(RESULT_FAILED, new android.content.Intent().putExtra("refused", refused && readyAt == 0));
+                setResult(RESULT_FAILED, new android.content.Intent().putExtra("refused", refused && readyAt == 0).putExtra("expired", expired && readyAt == 0));
                 finish();
             }
         });
@@ -2050,8 +2072,18 @@ public class PlayerActivity extends Activity {
             acts.add(() -> { player.seekTo(0); player.play(); say(App.t(R.string.player_from_start)); });
             icons.add(R.drawable.ic_p_restart);
         }
+        if (!getIntent().hasExtra("mime") && getIntent().hasExtra("pageUrl") && WebActivity.active != null) {   // came from a site's page
+            labels.add(App.t(R.string.player_site_player));
+            acts.add(() -> {
+                App.prefs.edit().putBoolean("native", false).apply();
+                Toast.makeText(this, App.t(R.string.player_site_player_toast), Toast.LENGTH_LONG).show();
+                setResult(RESULT_SITE, new android.content.Intent().putExtra("at", player.isCurrentMediaItemLive() ? 0 : player.getCurrentPosition()));
+                finish();
+            });
+            icons.add(R.drawable.ic_language);
+        }
         labels.add(App.t(R.string.player_home));
-        acts.add(() -> Home.goHome(this));
+        acts.add(() -> { if (getIntent().getBooleanExtra("adult", false)) Home.goMature(this); else Home.goHome(this); });
         icons.add(R.drawable.ic_p_home);
         int[] ids = new int[icons.size()];
         for (int i = 0; i < ids.length; i++) ids[i] = icons.get(i);

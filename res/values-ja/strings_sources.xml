@@ -18,6 +18,7 @@
     <string name="sources_title_links">タイトルリンク</string>
     <string name="sources_type_sites">サイト</string>
     <string name="sources_type_playlist">チャンネル</string>
+    <string name="sources_lists">%1$d 件のリスト</string>
     <string name="sources_type_deeplinks">タイトルリンク</string>
     <string name="sources_add_index">リンクでインデックスを追加</string>
     <string name="sources_add_index_help">誰かが公開しているソースの一覧：index.json、または旧形式の sources.txt</string>
