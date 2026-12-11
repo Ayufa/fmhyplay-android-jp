@@ -139,7 +139,7 @@
     <string name="home_adult_videos">動画</string>
     <string name="home_mature_sites_none">アダルトサイトがここに表示されます。</string>
     <string name="home_native_player">AnantPlayer</string>
-    <string name="home_native_player_help">サイトで再生が始まった動画は AnantPlayer に切り替わります。オフにするとサイト側のプレイヤーのままになりますが、ページ上の AnantPlayer ボタンを押せば切り替えられます。</string>
+    <string name="home_native_player_help">サイトで再生が始まった動画は AnantPlayer に切り替わり、タイトルの検索や再生ボタンの操作もアプリが行います。オフにすると、ブラウザで開いたときのようにサイトがそのまま動作します（AnantPlayer ボタンは出ず、自動操作もされません）。</string>
     <string name="home_light_pages">軽量ページ</string>
     <string name="home_light_pages_help">サイトが速く開きます：アニメーションGIFをスキップし、背景動画とプレビュー動画をダウンロードせず、モーション効果を即座に終了させ、大きな映画の画像を小さくします。サイトの表示がおかしい場合はオフにしてください。</string>
     

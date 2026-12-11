@@ -75,6 +75,7 @@
     <string name="title_added">マイリストに追加しました</string>
     <string name="title_removed">マイリストから削除しました</string>
     <string name="title_watch_heading">"視聴する  ·  サイトを選んで「%1$s」を開く"</string>
+    <string name="title_sites_direct">"おすすめ"</string>
     <string name="title_cast">キャスト</string>
     <string name="title_director">監督</string>
     <string name="title_writer">脚本</string>
