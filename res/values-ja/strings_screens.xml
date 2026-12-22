@@ -20,6 +20,9 @@
     <string name="web_reload">再読み込み</string>
     <string name="web_play_native">AnantPlayerで再生</string>
     <string name="web_native_auto">AnantPlayer: 自動（動画が始まると切り替えます）</string>
+    <string name="player_mode_auto">自動: 動画は自動で AnantPlayer に切り替わります</string>
+    <string name="player_mode_manual">手動: サイト側で再生されます。AnantPlayer ボタンを押すと切り替わります</string>
+    <string name="player_mode_off">オフ: サイトがそのまま動作します</string>
     <string name="web_native_off">AnantPlayer: オフ</string>
     <string name="web_native_off_toast">AnantPlayerをオフにしました</string>
     <string name="web_native_on_toast">AnantPlayerをオンにしました</string>

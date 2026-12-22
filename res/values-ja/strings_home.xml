@@ -82,6 +82,11 @@
     <string name="home_later">後で</string>
     <string name="home_connection">接続</string>
     <string name="home_warp_help">このアプリ内だけで使うCloudflareトンネル。ISPやDNSによるブロックを回避できます。</string>
+    <string name="home_route">経路</string>
+    <string name="home_route_help">WARP: サイトにはあなたの国が見えます。Opera: サイトには選んだ地域が見えます。</string>
+    <string name="home_route_europe">Opera ヨーロッパ</string>
+    <string name="home_route_americas">Opera アメリカ大陸</string>
+    <string name="home_route_asia">Opera アジア</string>
     <string name="home_ad_block">広告ブロック</string>
     <string name="home_ad_block_help">すべてのサイトで広告ドメイン、ポップアップ、リダイレクトをブロックします。</string>
     <string name="home_cast_title">このTVへのキャスト</string>
@@ -94,6 +99,8 @@
     <string name="home_address_bar_help_phone">サイトの上にページのアドレスを表示します。タップすると、別のアドレスや検索語句を入力できます。</string>
     <string name="home_on">オン</string>
     <string name="home_off">オフ</string>
+    <string name="home_player_auto">自動</string>
+    <string name="home_player_manual">手動</string>
     <string name="home_cursor_on_sites">サイト上のカーソル</string>
     <string name="home_cursor_help">方向キーで丸いカーソルを移動します。サイト上でOKを5秒長押しすると切り替わります。</string>
     <string name="home_cursor_look">カーソルの見た目</string>
@@ -139,7 +146,7 @@
     <string name="home_adult_videos">動画</string>
     <string name="home_mature_sites_none">アダルトサイトがここに表示されます。</string>
     <string name="home_native_player">AnantPlayer</string>
-    <string name="home_native_player_help">サイトで再生が始まった動画は AnantPlayer に切り替わり、タイトルの検索や再生ボタンの操作もアプリが行います。オフにすると、ブラウザで開いたときのようにサイトがそのまま動作します（AnantPlayer ボタンは出ず、自動操作もされません）。</string>
+    <string name="home_native_player_help">自動: サイトで再生が始まった動画は AnantPlayer に切り替わり、タイトルの検索や再生ボタンの操作もアプリが行います。手動: 再生ボタンの操作はアプリが行いますが、動画はサイト側で再生されます。AnantPlayer ボタンを押すと切り替わります。オフ: ブラウザで開いたときのようにサイトがそのまま動作します（AnantPlayer ボタンは出ず、自動操作もされません）。</string>
     <string name="home_light_pages">軽量ページ</string>
     <string name="home_light_pages_help">サイトが速く開きます：アニメーションGIFをスキップし、背景動画とプレビュー動画をダウンロードせず、モーション効果を即座に終了させ、大きな映画の画像を小さくします。サイトの表示がおかしい場合はオフにしてください。</string>
     
