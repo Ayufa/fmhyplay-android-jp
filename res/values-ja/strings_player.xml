@@ -28,6 +28,9 @@
     <string name="player_zoom_fill">切り抜き</string>
     <string name="player_zoom_stretch">引き伸ばし</string>
     <string name="player_zoom_now">ズーム · %1$s</string>
+    <string name="player_ambient_now">アンビエントライト: %1$s</string>
+    <string name="player_light_timing">ライトのタイミング</string>
+    <string name="player_light_timing_help">「−」でライトを遅らせ、「+」で早めます。</string>
     <string name="player_debug_now">デバッグオーバーレイ: %1$s</string>
     <string name="player_zoom_say">ズーム: %1$s</string>
     <string name="player_restart">最初から再生</string>
@@ -141,4 +144,5 @@
     <string name="cast_ask_decline">拒否</string>
     <string name="cast_declined">TVが拒否しました</string>
     <string name="player_reconnecting">再接続中… (%1$d / %2$d)</string>
+    <string name="player_ends_at">%1$s に終了</string>
 </resources>

@@ -23,6 +23,11 @@ final class JaLabels {
             "News", "ニュース", "Reality", "リアリティ", "Romance", "ロマンス", "Sci-Fi", "SF",
             "Soap", "ソープオペラ", "Sport", "スポーツ", "Talk", "トーク", "Thriller", "スリラー",
             "War", "戦争", "Western", "西部劇",
+            // Anime genres (Catalog.ANIME_GENRES, upstream v2.34.0)
+            "Slice of Life", "日常系", "School", "学園", "Supernatural", "超自然", "Super Power", "超能力",
+            "Magic", "魔法", "Psychological", "心理", "Martial Arts", "武術", "Mecha", "メカ",
+            "Military", "軍事", "Historical", "歴史", "Samurai", "侍", "Vampire", "ヴァンパイア",
+            "Harem", "ハーレム", "Ecchi", "エッチ", "Space", "宇宙", "Sports", "スポーツ",
         };
         for (int i = 0; i < g.length; i += 2) GENRES.put(g[i], g[i + 1]);
     }

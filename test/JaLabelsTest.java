@@ -13,6 +13,10 @@ public class JaLabelsTest {
         check("genres single", "ホラー".equals(JaLabels.genres("Horror")));
         check("genres empty stays empty", "".equals(JaLabels.genres("")));
         check("genres null stays null", JaLabels.genres(null) == null);
+        check("anime genre slice of life", "日常系".equals(JaLabels.genre("Slice of Life")));
+        check("anime genre mecha", "メカ".equals(JaLabels.genre("Mecha")));
+        check("anime genre sports", "スポーツ".equals(JaLabels.genre("Sports")));
+        for (String g : Catalog.ANIME_GENRES) check("anime genre covered: " + g, !JaLabels.genre(g).equals(g));
         check("iptv category translated", "ニュース".equals(JaLabels.iptvCategory("News")));
         check("iptv mature", "成人向け".equals(JaLabels.iptvCategory("Mature")));
         check("iptv mine key", "マイプレイリスト".equals(JaLabels.iptvCategory(Iptv.MINE)));
