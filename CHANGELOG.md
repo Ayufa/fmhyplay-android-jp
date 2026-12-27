@@ -121,6 +121,51 @@ Only the current version is kept here: each `vX.Y.Z` tag publishes the TV and An
 - 日本語化: 文字列リソース571件に追随（新規「ソース」画面の33件を翻訳、改称に伴う21件を変更、削除された13件を除去）。邦題表示（Wikidata）・ジャンル名等の日本語化も従来どおり維持。
 - 上流が git 履歴を作り直したため、当リポジトリも新しい上流履歴を土台に再構築しました（旧履歴はブランチ archive/fmhyplay-line に保全）。
 
+## 2.36.0
+
+### ✨ New
+- **Film series in the 18+ tab**: a row of its own under Movies, with more than 20 collections, from vintage classics to today's. Search finds them too while 18+ is shown.
+- **More film series on Movies**: a Dark & Twisted section (Sin City, erotic thrillers, femme fatales, Dracula and more). American Pie moved to the 18+ tab.
+
+### 🔧 Changed
+- **Movies and TV** open on the services at the top, so Studios and Film series are in view instead of scrolled away.
+
+### 🐛 Fixed
+- **Search froze for seconds after Enter**: sites, channels and film series are now looked up in the background, and the remote stays on the card you moved to while more results come in.
+
+## 2.35.0
+
+### ✨ New
+- **Many more film series**: nearly 600 on Movies (American Pie, Scary Movie, Wrong Turn, Charlie's Angels, Sex and the City, 300, spoof movies and more, with new Comedy, Romance, Asian, Anime and War & History sections) and 160 on Kids.
+- **Search finds film series**: by their name, or by a film in them ("goblet of fire" finds Harry Potter).
+- **Each title remembers its language**: a language picked in the player is used again when you resume that title and for its next episodes. A pick made in the first seconds used to be lost, and the site's last pick used to win over the title's own.
+
+### 🔧 Changed
+- **Film series page**: children's series are only on the Kids tab, and rows fill as you scroll to them, so the page is smoother and takes less memory.
+- **The Film series and Studios rows** keep their place while they load, instead of turning up late.
+
+### 🐛 Fixed
+- **The Kids tab** sometimes opened on the channels instead of New.
+
+## 2.34.1
+
+### ✨ New
+- **A Kids tab**: films rated for all ages and children's shows, your country's live kids channels, studios, film series, and all the films as a grid that keeps loading.
+- **Film series** on Movies and Kids: Marvel, Harry Potter, Spider-Man, Jurassic Park, Kung Fu Panda, Minions and over a hundred more. More opens them all: the popular ones first, then by kind.
+- **Genres on the Anime tab**: 27 of them, each with its own New, Top rated, Classics and Popular.
+- **Ambient light in the player**: the empty strips around a wide film glow in the colors of the picture next to them. On a TV that is slow to read a 4K picture, the colors come from the film's smallest version, so the film stays smooth; if the light runs ahead or behind there, More, Light timing moves it in steps of 0.05 s. Off under More, Ambient light (off from the start on 1 GB TVs).
+- **When it ends**: the player says "Ends at 9:40 PM" under the title (#53), and Continue watching says how much is left.
+
+### 🔧 Changed
+- **Seeking shows only the time**, not all the controls.
+- **A studio or a film series opens as a grid.**
+- **Continue watching on Home** shows the newest 10, and More opens all of them as a grid.
+
+### 🐛 Fixed
+- **Sound over a black picture, or a picture without sound,** after changing the language or the quality on a site.
+- **Streams of a sports site refused by its server** (#58).
+- **Crop and Stretch hitched** every two seconds.
+
 ## 2.33.0
 
 ### ✨ New

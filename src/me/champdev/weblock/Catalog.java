@@ -28,10 +28,19 @@ final class Catalog {
 
     /** Kitsu's page for the grid's skip: Kitsu repeats page one at skip=20, so later pages start at 40 (20 per page). */
     static List<Title> popularAnime(String extra, boolean diskOnly) {
-        java.util.regex.Matcher m = java.util.regex.Pattern.compile("skip=(\\d+)").matcher(extra);
-        int skip = m.find() ? Integer.parseInt(m.group(1)) : 0;
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("^genre=" + POPULAR_ANIME + "(?::([^&]*))?(?:&skip=(\\d+))?$").matcher(extra);
+        boolean ok = m.find();
+        String genre = ok && m.group(1) != null ? m.group(1) : "";
+        int skip = ok && m.group(2) != null ? Integer.parseInt(m.group(2)) : 0;
+        // one genre of it ("anime-popular:Slice of Life"): Kitsu wants it as "Slice-of-Life", and its skip=20 is right there
+        if (!genre.isEmpty()) return kitsu("kitsu-anime-popular/genre=" + genre.replace(' ', '-'), new int[]{skip}, 0, diskOnly);
         return kitsu("kitsu-anime-popular", new int[]{skip == 0 ? 0 : skip + 20}, 0, diskOnly);
     }
+
+    /** The Anime tab's genre chips: Kitsu's names. */
+    static final String[] ANIME_GENRES = {"Action", "Adventure", "Comedy", "Drama", "Fantasy", "Romance", "Slice of Life", "Sports", "School", "Sci-Fi",
+        "Supernatural", "Super Power", "Magic", "Mystery", "Psychological", "Thriller", "Horror", "Martial Arts", "Mecha", "Military", "Historical",
+        "Samurai", "Vampire", "Harem", "Ecchi", "Music", "Space"};
     static final String KITSU = "https://anime-kitsu.strem.fun";
 
     static final class Episode {
@@ -95,7 +104,7 @@ final class Catalog {
         if (extra.startsWith("genre=" + LANG)) return language(type, extra.substring(6 + LANG.length()), false);
         if (extra.equals(NEW_ANIME)) return newAnime(false);
         if (extra.equals(TRENDING_ANIME)) return kitsu("kitsu-anime-trending", new int[]{0}, 0, false);
-        if (extra.equals(TOP_ANIME)) return kitsu("kitsu-anime-rating", TOP_PAGES, 0, false);
+        if (extra.startsWith(TOP_ANIME)) return topAnime(extra, false);
         if (extra.equals(CLASSIC_ANIME)) return classicAnime(false);
         if (extra.startsWith("genre=" + POPULAR_ANIME)) return popularAnime(extra, false);
         if (extra.startsWith("genre=" + NEW)) return extra.contains("skip=") ? new ArrayList<>() : fresh(type, false);   // one page only
@@ -161,6 +170,12 @@ final class Catalog {
 
     static final int[] TOP_PAGES = {0, 40, 60};   // Kitsu's best rated: 60 (its skip=20 repeats page one)
 
+    /** Kitsu's best rated anime; "anime=top:Romance" = of that genre (its first two pages: the 60 best of all hold only a few of each). */
+    static List<Title> topAnime(String extra, boolean diskOnly) {
+        String genre = extra.length() > TOP_ANIME.length() ? extra.substring(TOP_ANIME.length() + 1) : "";
+        return genre.isEmpty() ? kitsu("kitsu-anime-rating", TOP_PAGES, 0, diskOnly) : kitsu("kitsu-anime-rating/genre=" + genre.replace(' ', '-'), new int[]{0, 20}, 0, diskOnly);
+    }
+
     /** Anime classics: Kitsu's most popular that started before 2000, from its first 200 (its best rated are nearly all newer). */
     static List<Title> classicAnime(boolean diskOnly) {
         List<Title> all = kitsu("kitsu-anime-popular", new int[]{0, 40, 60, 80, 100, 120, 140, 160, 180, 200}, 0, diskOnly);
@@ -175,7 +190,7 @@ final class Catalog {
         java.util.Map<String, Title> out = new java.util.LinkedHashMap<>();
         boolean any = false;
         for (int skip : skips) {
-            String path = KITSU + "/catalog/anime/" + catalog + (skip == 0 ? "" : "/skip=" + skip) + ".json";
+            String path = KITSU + "/catalog/anime/" + catalog + (skip == 0 ? "" : (catalog.contains("/") ? "&" : "/") + "skip=" + skip) + ".json";   // a genre is in `catalog` already
             String text = diskOnly ? disk(path) : get(path, true);
             if (text == null) { if (diskOnly) return null; continue; }
             any = true;
@@ -457,7 +472,7 @@ final class Catalog {
         if (extra.startsWith("genre=" + LANG)) return language(type, extra.substring(6 + LANG.length()), true);
         if (extra.equals(NEW_ANIME)) return newAnime(true);
         if (extra.equals(TRENDING_ANIME)) return kitsu("kitsu-anime-trending", new int[]{0}, 0, true);
-        if (extra.equals(TOP_ANIME)) return kitsu("kitsu-anime-rating", TOP_PAGES, 0, true);
+        if (extra.startsWith(TOP_ANIME)) return topAnime(extra, true);
         if (extra.equals(CLASSIC_ANIME)) return classicAnime(true);
         if (extra.startsWith("genre=" + POPULAR_ANIME)) return popularAnime(extra, true);
         if (extra.startsWith("genre=" + NEW)) return extra.contains("skip=") ? new ArrayList<>() : fresh(type, true);
@@ -773,9 +788,17 @@ final class Catalog {
     static final String COLLECTIONS = "https://raw.githubusercontent.com/AnantPlay/scraper/main/collections.json";
 
     static final class Brand {
-        String id = "", name = "", color = "";
+        String list = "", id = "", name = "", color = "", image = "", genre = "";   // the list it is in; a film series' wide picture and its kind ("Superheroes")
+        String[] keys;   // its name and its titles' names as findSeries looks at them, made on the first search
         final List<String[]> groups = new ArrayList<>();   // {id, name}: what its page can be narrowed to (Marvel: MCU, Animation)
         final List<Title> titles = new ArrayList<>();
+
+        /** The votes of its most voted title: how well known a film series is. */
+        int votes() {
+            int n = 0;
+            for (Title t : titles) n = Math.max(n, t.votes);
+            return n;
+        }
 
         /**
          * One of the page's rows, of one kind ("" both, movie | series): new, popular, rated (only titles enough people voted
@@ -807,49 +830,115 @@ final class Catalog {
         }
     }
 
-    /** A platform's brands; empty when it has none or the file is not here yet. Network on the first call of every 6 hours: off the main thread. */
-    static List<Brand> brands(String platform) {
-        String text = get(COLLECTIONS, true);
-        return text == null ? new ArrayList<>() : parseBrands(text, platform.equals("jhs") ? "dnp" : platform);
+    // One small thread for the brand file: the shared pool is often busy with posters, and a row would wait behind them
+    static final java.util.concurrent.ExecutorService lane = java.util.concurrent.Executors.newSingleThreadExecutor();
+    static volatile java.util.Map<String, List<Brand>> brandLists;   // the file as it was read last, by list
+    static long brandsAt;   // when it was last asked for
+
+    /** A list's brands when the file was read already (no file, no network: any thread), else null. */
+    static List<Brand> brandsNow(String platform) {
+        java.util.Map<String, List<Brand>> m = brandLists;
+        if (m == null) return null;
+        List<Brand> l = m.get(platform.equals("jhs") ? "dnp" : platform);
+        return l == null ? new ArrayList<>() : new ArrayList<>(l);
     }
 
-    static String brandsText;   // the file as it was read last, parsed once: Home asks for several of its lists in a row
-    static JSONObject brandsRoot;
-
-    static synchronized JSONObject brandsRoot(String json) throws JSONException {
-        if (!json.equals(brandsText)) {
-            brandsRoot = new JSONObject(json);
-            brandsText = json;
+    /** A platform's brands; empty when it has none or the file is not here yet. A copy on disk answers at once, however old, and a newer one is fetched behind it. */
+    static synchronized List<Brand> brands(String platform) {
+        long now = System.currentTimeMillis();
+        if (brandLists == null) {
+            File f = file(COLLECTIONS);
+            if (f.exists()) try { keepBrands(Sites.readAll(new java.io.FileInputStream(f))); } catch (IOException ignored) { }
+            if (brandLists == null) keepBrands(get(COLLECTIONS, true));
+            else brandsAt = f.lastModified();
         }
-        return brandsRoot;
+        if (brandLists != null && now - brandsAt > TTL) {
+            brandsAt = now;
+            lane.execute(() -> keepBrands(get(COLLECTIONS, true)));
+        }
+        List<Brand> out = brandsNow(platform);
+        return out == null ? new ArrayList<>() : out;
     }
 
-    /** `platform` is a service ("dnp") or one of the file's other lists of brands ("studios", "kids"). */
-    static List<Brand> parseBrands(String json, String platform) {
-        List<Brand> out = new ArrayList<>();
+    static void keepBrands(String json) {
+        java.util.Map<String, List<Brand>> m = json == null ? null : parseBrands(json);
+        if (m != null && !m.isEmpty()) brandLists = m;
+    }
+
+    /** Every list of the file: a service ("dnp") or one of the others ("studios", "kids", the film series "filmseries" and "kidseries"). Empty when it is broken. */
+    static java.util.Map<String, List<Brand>> parseBrands(String json) {
+        java.util.Map<String, List<Brand>> lists = new java.util.HashMap<>();
         try {
-            JSONObject p = brandsRoot(json).getJSONObject("platforms").optJSONObject(platform);
-            JSONArray brands = p == null ? null : p.optJSONArray("brands");
-            for (int i = 0; brands != null && i < brands.length(); i++) {
-                JSONObject o = brands.getJSONObject(i);
-                Brand b = new Brand();
-                b.id = o.optString("id");
-                b.name = o.optString("name");
-                b.color = o.optString("color", "#FFFFFF");
-                JSONArray groups = o.optJSONArray("groups");
-                for (int j = 0; groups != null && j < groups.length(); j++) {
-                    JSONObject g = groups.getJSONObject(j);
-                    if (!g.optString("id").isEmpty() && !g.optString("name").isEmpty()) b.groups.add(new String[]{g.optString("id"), g.optString("name")});
+            JSONObject all = new JSONObject(json).getJSONObject("platforms");
+            for (java.util.Iterator<String> it = all.keys(); it.hasNext(); ) {
+                String platform = it.next();
+                List<Brand> out = new ArrayList<>();
+                JSONArray brands = all.getJSONObject(platform).optJSONArray("brands");
+                for (int i = 0; brands != null && i < brands.length(); i++) {
+                    JSONObject o = brands.getJSONObject(i);
+                    Brand b = new Brand();
+                    b.list = platform;
+                    b.id = o.optString("id");
+                    b.name = o.optString("name");
+                    b.color = o.optString("color", "#FFFFFF");
+                    b.image = o.optString("image");
+                    b.genre = o.optString("genre");
+                    JSONArray groups = o.optJSONArray("groups");
+                    for (int j = 0; groups != null && j < groups.length(); j++) {
+                        JSONObject g = groups.getJSONObject(j);
+                        if (!g.optString("id").isEmpty() && !g.optString("name").isEmpty()) b.groups.add(new String[]{g.optString("id"), g.optString("name")});
+                    }
+                    JSONArray titles = o.optJSONArray("titles");
+                    for (int j = 0; titles != null && j < titles.length(); j++) {
+                        Title t = brandTitle(titles.getJSONObject(j));
+                        if (t != null) b.titles.add(t);
+                    }
+                    if (!b.id.isEmpty() && !b.name.isEmpty() && !b.titles.isEmpty()) out.add(b);
                 }
-                JSONArray titles = o.optJSONArray("titles");
-                for (int j = 0; titles != null && j < titles.length(); j++) {
-                    Title t = brandTitle(titles.getJSONObject(j));
-                    if (t != null) b.titles.add(t);
-                }
-                if (!b.id.isEmpty() && !b.name.isEmpty() && !b.titles.isEmpty()) out.add(b);
+                lists.put(platform, out);
             }
-        } catch (JSONException ignored) { }
-        return out;
+        } catch (JSONException e) { return new java.util.HashMap<>(); }
+        return lists;
+    }
+
+    /** The film series a search means: by name first ("american pie", "spiderman", "kgf"), then by a film in it ("goblet of fire" is Harry Potter). */
+    static List<Brand> findSeries(List<Brand> all, String q) {
+        List<Brand> named = new ArrayList<>(), holding = new ArrayList<>();
+        String[] words = searchKey(q).trim().split(" ");
+        if (q.trim().length() < 2 || words[0].isEmpty()) return named;
+        for (Brand b : all) {
+            if (b.keys == null) {
+                String[] k = new String[b.titles.size() + 1];
+                k[0] = searchKey(b.name) + searchKey(b.name).replace(" ", "") + " ";   // also as one word
+                for (int i = 1; i < k.length; i++) k[i] = searchKey(b.titles.get(i - 1).name);
+                b.keys = k;
+            }
+            for (int i = 0; i < b.keys.length; i++) if (says(b.keys[i], words)) { (i == 0 ? named : holding).add(b); break; }
+        }
+        named.addAll(holding);
+        return named;
+    }
+
+    /** Whether every word starts a word of a searchKey. */
+    static boolean says(String key, String... words) {
+        for (String w : words) if (!key.contains(" " + w)) return false;
+        return true;
+    }
+
+    /** " spider man no way home ": small letters, no accents, one space around every word. */
+    static String searchKey(String s) {
+        return " " + GAPS.matcher(plain(s)).replaceAll(" ").trim() + " ";
+    }
+
+    // Compiled once: a search runs these over thousands of names
+    private static final java.util.regex.Pattern MARKS = java.util.regex.Pattern.compile("\\p{M}+"), GAPS = java.util.regex.Pattern.compile("[^\\p{L}\\p{N}]+");
+
+    /** Small letters, no accents. */
+    static String plain(String s) {
+        String low = s.toLowerCase(java.util.Locale.ROOT);
+        for (int i = 0; i < low.length(); i++)
+            if (low.charAt(i) > 127) return MARKS.matcher(java.text.Normalizer.normalize(low, java.text.Normalizer.Form.NFD)).replaceAll("");
+        return low;
     }
 
     /** One title of the scraper's files (collections.json, languages/*.json); null without an IMDb id or a name, or when it is not out yet. */

@@ -75,6 +75,7 @@ public class PlayerActivity extends Activity {
 
     ExoPlayer player;
     SurfaceView surface;
+    Glow glow;   // the ambient light in the strips the picture leaves empty
     android.view.TextureView texture;   // Crop and Stretch draw here (see fit)
     boolean onTexture;
     TextView subtitle, title, time, timeTotal, notice;
@@ -438,6 +439,8 @@ public class PlayerActivity extends Activity {
         texture = new android.view.TextureView(this);
         texture.setVisibility(View.GONE);
         root.addView(texture, new FrameLayout.LayoutParams(-1, -1));
+        glow = new Glow(this);
+        root.addView(glow, new FrameLayout.LayoutParams(-1, -1));
         root.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
             fit();
             if (r - l != or - ol) {
@@ -706,7 +709,14 @@ public class PlayerActivity extends Activity {
             bottomBar.setPadding(pad2 + l, dp(30), pad2 + r, dp(10) + bt);
             return in;
         });
-        root.setOnClickListener(v -> { if (panel != null) closePanel(); else if (controls.getVisibility() == View.VISIBLE) hideControls(); else showControls(); });
+        root.setOnClickListener(v -> {
+            if (doubleTapped) { doubleTapped = false; return; }   // the second tap of a double tap: onDoubleTap did its work
+            if (panel != null) closePanel();
+            else if (controls.getVisibility() == View.VISIBLE) hideControls();
+            // at the sides it may be the first tap of a -10 / +10: the controls wait until it is not
+            else if (downX < v.getWidth() / 3f || downX > v.getWidth() * 2 / 3f) App.main.postDelayed(tapShows, android.view.ViewConfiguration.getDoubleTapTimeout());
+            else showControls();
+        });
         root.setOnTouchListener(this::swipe);
         setContentView(root);
         root.setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
@@ -716,6 +726,8 @@ public class PlayerActivity extends Activity {
     // ---- swipe: up/down on the left half = brightness, on the right half = volume ----
 
     float downX, downY, startLevel;
+    boolean doubleTapped;
+    final Runnable tapShows = () -> { if (player != null) showControls(); };
     int swipeKind;   // 0 undecided, 1 brightness, 2 volume, -1 not a vertical swipe
 
     /** Settings, Player: swiping up and down on the picture changes the brightness (left half) and the volume (right half). On unless turned off. */
@@ -790,6 +802,8 @@ public class PlayerActivity extends Activity {
             }
 
             @Override public boolean onDoubleTap(MotionEvent e) {
+                App.main.removeCallbacks(tapShows);
+                doubleTapped = true;
                 float third = v.getWidth() / 3f;
                 if (e.getX() < third) seekBy(-10000);
                 else if (e.getX() > 2 * third) seekBy(10000);
@@ -797,6 +811,7 @@ public class PlayerActivity extends Activity {
                 return true;
             }
         });
+        if (ev.getActionMasked() == MotionEvent.ACTION_DOWN) doubleTapped = false;
         taps.onTouchEvent(ev);
         if (holding != 0) {
             if (ev.getActionMasked() == MotionEvent.ACTION_UP || ev.getActionMasked() == MotionEvent.ACTION_CANCEL) holdEnd();
@@ -967,6 +982,13 @@ public class PlayerActivity extends Activity {
         return set.equals(ORIGINAL) ? new String[0] : set.isEmpty() || set.equals(device) ? new String[]{device} : new String[]{set, device};
     }
 
+    /** audioLanguages(), after the language the page's stream was switched to (null or "" when it was not). */
+    static String[] firstAudio(String picked) {
+        List<String> all = new ArrayList<>(java.util.Arrays.asList(audioLanguages()));
+        if (picked != null && !picked.isEmpty()) { all.remove(picked); all.add(0, picked); }
+        return all.toArray(new String[0]);
+    }
+
     /** A site's audio choice ("Hindi", "हिन्दी", "Hindi Dub") is the language set in Settings (Auto: the device's). */
     static boolean preferredLanguage(String label) {
         String set = App.prefs.getString("audioLang", "");
@@ -1015,6 +1037,7 @@ public class PlayerActivity extends Activity {
     private int fpsFrames;
     static final float[] RATES = {23.976f, 24, 25, 29.97f, 30, 48, 50, 59.94f, 60, 100, 119.88f, 120};
     final androidx.media3.exoplayer.video.VideoFrameMetadataListener fpsMeter = (ptsUs, releaseNs, format, media) -> {
+        filmLag = releaseNs / 1000000 - ptsUs / 1000;
         long gap = ptsUs - fpsLastUs;
         fpsLastUs = ptsUs;
         if (gap > 4000 && gap < 200000) fpsMinGapUs = Math.min(fpsMinGapUs, gap);   // 5 to 250 frames a second; seeks and splices give odd gaps
@@ -1093,8 +1116,8 @@ public class PlayerActivity extends Activity {
         if (subsOn) info.add("CC " + textNow);
         if (!cur.isEmpty()) info.add(cur);
         if (sp != 1f) info.add(speedLabel(sp));
-        epLine.setText(String.join("  \u00B7  ", info));
-        epLine.setVisibility(info.isEmpty() ? View.GONE : View.VISIBLE);
+        lineText = String.join("  \u00B7  ", info);
+        showLine();
         boolean full = App.mac ? pcFull : landscape();
         ((ImageView) chipRotate.getChildAt(0)).setImageResource(full ? R.drawable.ic_p_fullscreen_exit : R.drawable.ic_p_fullscreen);
         show(chipRotate, !App.tv || PC_CAN_FULL, App.t(!full ? R.string.player_full_screen : App.mac ? R.string.player_exit_full_screen : R.string.player_portrait));
@@ -1267,7 +1290,7 @@ public class PlayerActivity extends Activity {
             return cookie == null || cookie.isEmpty() ? spec : spec.withAdditionalHeaders(Collections.singletonMap("Cookie", cookie));
         });
         DataSource.Factory pieces = () -> new Unwrapped(web.createDataSource());
-        DataSource.Factory data = new androidx.media3.datasource.DefaultDataSource.Factory(this, pieces);   // downloaded subtitles are local files
+        DataSource.Factory data = streamData = new androidx.media3.datasource.DefaultDataSource.Factory(this, pieces);   // downloaded subtitles are local files
 
         // IPTV passes its own media type ("" = let ExoPlayer read it off the URL); pages hand over HLS, DASH or a live FLV
         String mime = getIntent().hasExtra("mime") ? getIntent().getStringExtra("mime") : getIntent().getBooleanExtra("dash", false) ? MimeTypes.APPLICATION_MPD
@@ -1319,11 +1342,13 @@ public class PlayerActivity extends Activity {
         // Its own audio session from the start, so the boosts attach to this video only (session 0 would be all of the phone's sound)
         player.setAudioSessionId(((AudioManager) getSystemService(AUDIO_SERVICE)).generateAudioSessionId());
         applyBoost(false);
+        ownAudio = getIntent().hasExtra("mime") ? null : History.card(History.list(), getIntent().getStringExtra("site"), getIntent().getStringExtra("pageTitle"), getIntent().getStringExtra("imdb"));
+        if (ownAudio != null && ownAudio.audio.isEmpty()) ownAudio = null;
         // Side-loaded subtitles stay off until picked on the Subtitles button. Audio: the language set in Settings or last picked on
         // the Audio button (a dub the stream offers), else the device's; "Original" keeps whatever the stream marks as its default.
         // Quality: Auto stops at what this device plays smoothly (maxHeight); a quality picked by hand is not limited
         player.setTrackSelectionParameters(player.getTrackSelectionParameters().buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
-            .setPreferredAudioLanguages(audioLanguages()).setMaxVideoSize(Integer.MAX_VALUE, maxHeight(this)).build());
+            .setPreferredAudioLanguages(firstAudio(ownAudio != null && !ownAudio.audioLang.isEmpty() ? ownAudio.audioLang : getIntent().getStringExtra("audio"))).setMaxVideoSize(Integer.MAX_VALUE, maxHeight(this)).build());
         player.addAnalyticsListener(stats);
         player.addListener(new Player.Listener() {
             @Override public void onPlaybackStateChanged(int s) {
@@ -1359,7 +1384,8 @@ public class PlayerActivity extends Activity {
             @Override public void onIsPlayingChanged(boolean playing) {
                 update();
                 updatePip();
-                if (playing) hideAt = System.currentTimeMillis() + 3500; else showControls();
+                if (playing) hideAt = System.currentTimeMillis() + 3500;
+                else if (!player.getPlayWhenReady() || player.getPlaybackState() == Player.STATE_ENDED) showControls();   // paused, not the buffering after a seek
             }
 
             @Override public void onVideoSizeChanged(VideoSize v) {
@@ -1368,7 +1394,7 @@ public class PlayerActivity extends Activity {
                 fpsFrames = 0;
                 if (v.width > 0 && v.height > 0) {
                     float ratio = v.width * v.pixelWidthHeightRatio / v.height;
-                    if (Math.abs(ratio - videoRatio) > 0.01f) barX = barY = -1;   // another picture shape: other bars
+                    if (Math.abs(ratio - videoRatio) > 0.01f) { barX = barY = -1; edgeX = new BarEdge(); edgeY = new BarEdge(); exact = -1; exactTries = 0; barFrames = 0; startBars(); }   // another picture shape: other bars
                     videoRatio = ratio;
                 }
                 fit();
@@ -1376,7 +1402,7 @@ public class PlayerActivity extends Activity {
                 refreshChips();
             }
 
-            @Override public void onTracksChanged(Tracks t) { refreshChips(); }
+            @Override public void onTracksChanged(Tracks t) { restoreAudio(t); refreshChips(); }
 
             @Override public void onPlaybackParametersChanged(androidx.media3.common.PlaybackParameters p) { refreshChips(); }
 
@@ -1498,7 +1524,8 @@ public class PlayerActivity extends Activity {
             vh = Math.round(w / r);
             if (vh > h) { vh = h; vw = Math.round(h * r); }
         }
-        if (zoom != 0) {
+        lightUp(w, h, vw, vh);
+        if (vw > w || vh > h) {
             // A SurfaceView bigger than the screen is squeezed back into it by some TVs (on a TCL, Crop looked just like Stretch): what reaches
             // past the edges is drawn on a TextureView, which is cut at the screen like any view, scaled about its middle
             useTexture(true);
@@ -1507,7 +1534,7 @@ public class PlayerActivity extends Activity {
             texture.setTransform(m);
             return;
         }
-        useTexture(false);   // Fit: the SurfaceView (the cheapest way to show video), never bigger than the screen
+        useTexture(false);   // Fit, and Stretch of a video without bars: the SurfaceView (the cheapest way to show video), never bigger than the screen
         FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) surface.getLayoutParams();
         if (lp.width == vw && lp.height == vh) return;
         surface.setLayoutParams(new FrameLayout.LayoutParams(vw, vh, Gravity.CENTER));
@@ -1523,52 +1550,243 @@ public class PlayerActivity extends Activity {
 
     float barX = -1, barY = -1;   // Fill and Stretch: the share of the picture, each side, that is black bars baked into the video (a wide film in a 16:9 frame); -1 = not measured
 
-    /** While Fill or Stretch is on: a small copy of the frame every 2 s, to find those bars. The smallest seen is kept, since a dark scene shows more black than there is. */
+    static boolean ambient() { return App.prefs.getBoolean("ambient", !App.lowRam()); }
+
+    int barFrames;   // frames the bars were measured on: the first few can be a logo on black, which looks like bars
+
+    /** Puts the ambient light around the picture (`vw` x `vh` in the middle of `w` x `h`), and over the black bars that are part of the video. */
+    void lightUp(int w, int h, int vw, int vh) {
+        boolean on = zoom == 0 && ambient() && !inPip;
+        glow.setVisibility(on ? View.VISIBLE : View.GONE);
+        if (!on) return;
+        float bx = bakedX() * vw, by = bakedY() * vh;
+        // A few pixels over the picture, on the sides that have a strip: its own edge is rounded, and often ends in a dark line.
+        // Bars measured to the line need none, the light's soft edge is enough
+        if (bx + (w - vw) / 2f > 2) bx += bakedX() == 0 ? 4 : feed == null && (exact < 0 || exactTall) ? 6 : 0;
+        if (by + (h - vh) / 2f > 2) by += bakedY() == 0 ? 4 : feed == null && (exact < 0 || !exactTall) ? 6 : 0;
+        glow.soft(exact >= 0 ? 1 : 2);
+        glow.place((w - vw) / 2f + bx, (h - vh) / 2f + by, (w + vw) / 2f - bx, (h + vh) / 2f - by);
+        if (!looping && glow.gap()) startBars();   // the picture no longer fills the screen (a phone turned upright)
+    }
+
+    float bakedX() { return barFrames < 10 || barX < 0.02f ? 0 : exact >= 0 && !exactTall ? exact : barX; }
+
+    float bakedY() { return barFrames < 10 || barY < 0.02f ? 0 : exact >= 0 && exactTall ? exact : Math.min(barY, 0.2f); }
+
+    float exact = -1, exactFor;   // the bars to the line, from one look at the picture itself, and what the many small readings said then
+    boolean exactTall, onEdge;   // above and below (or beside); the last reading showed the picture right up to the bars
+    int exactTries, exactOf;   // exactOf: the height of the quality it was seen in, the others can have other bars
+    long exactAt;
+
+    /** One look at the picture itself, every line of it, once the bars are known: the light then ends where the picture starts. True when it looked. */
+    boolean exact() {
+        boolean tall = bakedY() > 0;
+        long now = android.os.SystemClock.uptimeMillis();
+        int of = player.getVideoSize().height;
+        if (of != exactOf || exact >= 0 && Math.abs((exactTall ? barY : barX) - exactFor) > 0.006f) {   // another quality, or the bars changed
+            boolean had = exact >= 0;
+            exact = -1;
+            exactTries = 0;
+            exactAt = now + 1000;   // the first frames of the new one
+            exactOf = of;
+            if (had) fit();
+        }
+        if (exact >= 0 || exactTries >= 4 && slowReads() || now < exactAt || !onEdge || !tall && bakedX() == 0) return false;
+        if (zoom != 0 || onTexture || inPip || !player.isPlaying() || copying || busy() || controls.getVisibility() == View.VISIBLE || panel != null || !hasWindowFocus()) return false;
+        if (surface.getWidth() == 0 || !surface.getHolder().getSurface().isValid()) return false;
+        exactTries++;
+        exactAt = now + 10000;   // a TV needs 0.6 s for it on a 4K film: seldom
+        copying = true;
+        float about = tall ? barY : barX;
+        android.graphics.Bitmap b = android.graphics.Bitmap.createBitmap(tall ? 96 : 1920, tall ? 1080 : 96, android.graphics.Bitmap.Config.ARGB_8888);
+        android.view.Surface from = surface.getHolder().getSurface();
+        framesOn.post(() -> {
+            try {
+                android.view.PixelCopy.request(from, b, res -> {
+                    copying = false;
+                    if (res != android.view.PixelCopy.SUCCESS) return;
+                    int w = b.getWidth(), h = b.getHeight(), px[] = new int[w * h], lit[] = new int[tall ? h : w];
+                    b.getPixels(px, 0, w, 0, 0, w, h);
+                    for (int i = 0; i < px.length; i++) if (lit(px[i])) lit[tall ? i / w : i % w]++;
+                    float bar = BarEdge.exact(lit, 96, about);
+                    if (bar >= 0) runOnUiThread(() -> { if (exactOf != of) return; exact = bar; exactFor = about; exactTall = tall; fit(); });
+                }, framesOn);
+            } catch (RuntimeException e) { copying = false; }   // a protected video
+        });
+        return true;
+    }
+
+    /** Debug: where the light ends, in thousandths of the picture, and how that is known. */
+    String edge() { return Math.round((bakedY() > 0 ? bakedY() : bakedX()) * 1000) + (exact >= 0 ? " exact" : " about, " + exactTries + " looks"); }
+
+    static boolean lit(int p) { return (p >> 16 & 255) + (p >> 8 & 255) + (p & 255) > 3 * 28; }
+
+    /**
+     * A small copy of the frame, over and over: to find the bars (the smallest seen is kept, since a dark scene shows more black than there
+     * is), and four times a second for the ambient light's colors while there is a strip to light. It ends once the bars are known: a film
+     * that fills the screen costs nothing, and in Crop each copy holds up the picture for a moment.
+     */
     final Runnable barLoop = new Runnable() {
         @Override public void run() {
-            if (zoom == 0 || isFinishing()) return;
-            App.main.postDelayed(this, 2000);
-            if (player == null || !player.isPlaying()) return;
+            looping = !(isFinishing() || offScreen || (zoom == 0 ? !ambient() || barFrames >= 10 && !glow.gap() : barFrames >= 20 && barX <= 0 && barY <= 0));
+            if (looping && zoom != 0 && slowReads() && barFrames >= 20) looping = false;   // Crop: measured, and once is enough where it is dear
+            if (!looping) { dropFeed(); return; }
+            App.main.postDelayed(this, zoom == 0 ? glow.gap() ? READ_MS : barFrames < 10 ? 500 : 1000 : barFrames < 20 ? 2000 : 10000);   // bars found: seldom, a dark opening can look like them
+            if (frames == null) { frames = new android.os.HandlerThread("frames"); frames.start(); framesOn = new android.os.Handler(frames.getLooper()); }
+            boolean looked = player != null && exact();
+            if (player != null && slowReads()) { feed(); return; }
+            if (looked) return;
+            if (player == null || !player.isPlaying() || inPip) return;
+            long at = android.os.SystemClock.uptimeMillis();
+            menuUp = controls.getVisibility() == View.VISIBLE || panel != null || !hasWindowFocus();
+            if (copying || busy() || at < nextCopy) return;
             if (onTexture) {   // the frame as the decoder gave it (the view's scaling is not in it)
                 android.graphics.Bitmap b = texture.isAvailable() ? texture.getBitmap(160, 90) : null;
-                if (b != null) bars(b);
+                if (b != null) framesOn.post(() -> bars(b));
                 return;
             }
             if (surface.getWidth() == 0 || !surface.getHolder().getSurface().isValid()) return;
-            android.graphics.Bitmap bmp = android.graphics.Bitmap.createBitmap(160, 90, android.graphics.Bitmap.Config.ARGB_8888);
-            try {
-                android.view.PixelCopy.request(surface, bmp, res -> { if (res == android.view.PixelCopy.SUCCESS) bars(bmp); }, App.main);
-            } catch (RuntimeException ignored) { }   // a protected video cannot be copied: nothing to measure
+            if (frame == null) frame = android.graphics.Bitmap.createBitmap(192, 216, android.graphics.Bitmap.Config.ARGB_8888);   // tall: the usual bars are above and below
+            android.view.Surface from = surface.getHolder().getSurface();
+            int tall = player.getVideoSize().height;
+            copying = true;
+            framesOn.post(() -> {   // asked from the frames thread: up to Android 13 the asking thread waits for the copy
+                try {
+                    android.view.PixelCopy.request(from, frame, res -> {
+                        long now = android.os.SystemClock.uptimeMillis();
+                        copyMs = copyMs == 0 ? now - at : (copyMs * 3 + now - at) / 4;
+                        slow = now - at > 60 ? slow + 1 : 0;
+                        if (slow >= 2) slowHeight = Math.min(slowHeight, tall);
+                        nextCopy = at + copyGap();
+                        boolean ok = res == android.view.PixelCopy.SUCCESS;
+                        if (ok) {
+                            if (readAt > 0) readGap = readGap == 0 ? now - readAt : (readGap * 3 + now - readAt) / 4;
+                            readAt = now;
+                            bars(frame);
+                        } else failed++;
+                        copying = false;
+                    }, framesOn);
+                } catch (RuntimeException e) { copying = false; }   // a protected video cannot be copied: nothing to measure
+            });
+        }
+    };
+    android.os.HandlerThread frames;   // the copies are read here, not on the main thread: that would hold up the picture's controls
+    android.os.Handler framesOn;
+    volatile boolean copying;
+    volatile float copyMs;   // how long a read takes, about
+    volatile long nextCopy;
+    volatile float readGap;   // Debug: the time between two frames read, about
+    volatile int failed;
+    long readAt;
+    static final int READ_MS = 250;   // 4 a second, the colors glide between them: 12 a second made a TV stutter on 4K
+
+    DataSource.Factory streamData;
+    static volatile int slowHeight = Integer.MAX_VALUE;   // films this tall or taller take too long to read off this device's screen (found by trying)
+    int slow;   // slow reads in a row (the frames thread only)
+    GlowFeed feed;
+    volatile long filmLag;   // when the film's last frame is shown, less its place in the film (ms): with the light's own, how far apart the two really are
+    String feedFailed;   // the film whose small version did not play
+
+    boolean slowReads() { return player != null && player.getVideoSize().height >= slowHeight; }
+
+    /** The light's colors from the film's own small version, where a read off the screen is slow. Without a small version the strips stay black. */
+    void feed() {
+        MediaItem film = player.getCurrentMediaItem();
+        if (film == null || film.localConfiguration == null) return;
+        String uri = film.localConfiguration.uri.toString();
+        if (feed != null && (feed.failed || !feed.uri.equals(uri))) {
+            if (feed.failed) feedFailed = uri;
+            dropFeed();
+            fit();
+        }
+        boolean play = player.isPlaying() && !inPip;
+        if (feed != null) { feed.follow(player, filmLag, play); return; }
+        int low = Integer.MAX_VALUE;
+        for (Tracks.Group g : player.getCurrentTracks().getGroups()) if (g.getType() == C.TRACK_TYPE_VIDEO)
+            for (int i = 0; i < g.length; i++) if (g.getTrackFormat(i).height > 0) low = Math.min(low, g.getTrackFormat(i).height);
+        if (low > 720 || uri.equals(feedFailed) || player.isCurrentMediaItemLive()) { glow.off(); return; }
+        if (!play || player.getTotalBufferedDuration() < 10000) return;   // the film's own loading comes first
+        feed = new GlowFeed(this, streamData, film, low, player.getCurrentPosition(), framesOn, this::bars);
+        edgeX = new BarEdge();   // measured again, to the line
+        edgeY = new BarEdge();
+        fit();
+    }
+
+    void dropFeed() {
+        if (feed != null) feed.release();
+        feed = null;
+    }
+
+    volatile boolean menuUp;
+    long keyAt;
+
+    /** Reading a frame uses the thread that draws the controls: with a menu up it gets a tenth of its time at most. */
+    long copyGap() { return (long) (menuUp ? Math.max(READ_MS, copyMs * 10) : 0); }
+
+    /** The remote was pressed just now: no reads for a moment, the light only finishes its step. */
+    boolean busy() { return pending >= 0 || android.os.SystemClock.uptimeMillis() - keyAt < 400; }
+
+    android.graphics.Bitmap frame;
+    int[] copied;   // its pixels (the frames thread only)
+    long barAt;
+
+    /** The light moves to the new colors in small steps, 20 a second. */
+    final Runnable glowStep = new Runnable() {
+        @Override public void run() {
+            if (!offScreen && glow.getVisibility() == View.VISIBLE && glow.gap() && glow.step()) App.main.postDelayed(this, 50);
         }
     };
 
-    void bars(android.graphics.Bitmap b) {
-        int w = b.getWidth(), h = b.getHeight();
-        int[] px = new int[w * h], rows = new int[h], cols = new int[w];
-        b.getPixels(px, 0, w, 0, 0, w, h);
-        for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) {
-            int p = px[y * w + x];
-            if ((p >> 16 & 255) + (p >> 8 & 255) + (p & 255) > 3 * 28) { rows[y]++; cols[x]++; }
-        }
-        float ny = bar(rows, w), nx = bar(cols, h);   // a few lit pixels (a logo, noise) do not count as picture
-        float oy = barY, ox = barX;
-        if (ny >= 0) barY = barY < 0 ? ny : Math.min(barY, ny);
-        if (nx >= 0) barX = barX < 0 ? nx : Math.min(barX, nx);
-        if (Math.abs(barY - oy) > 0.004f || Math.abs(barX - ox) > 0.004f) fit();
+    boolean looping;
+
+    void startBars() {
+        looping = true;
+        App.main.removeCallbacks(barLoop);
+        App.main.post(barLoop);   // it stops by itself when nothing needs it
     }
 
-    /** The bars at the ends of one axis as a share of it, when they match (real bars do; a dark scene rarely does); -1 when they do not or there is no picture. `lit` = lit pixels per line, `len` = a line's pixels. */
-    static float bar(int[] lit, int len) {
-        int n = lit.length, min = Math.max(2, len * 3 / 100), a = 0, z = 0;
-        while (a < n && lit[a] < min) a++;
-        while (z < n && lit[n - 1 - z] < min) z++;
-        if (a >= n || Math.abs(a - z) > n * 3 / 100) return -1;
-        return Math.min(0.3f, Math.min(a, z) == 0 ? 0 : Math.min(a, z) / (float) n + 0.004f);   // a hair more, so no sliver of the bar is left
+    /** Off the main thread: a frame's black bars, and the colors of the ambient light around it. */
+    void bars(android.graphics.Bitmap b) {
+        int w = b.getWidth(), h = b.getHeight();
+        if (copied == null || copied.length != w * h) copied = new int[w * h];
+        b.getPixels(copied, 0, w, 0, 0, w, h);
+        bars(copied, w, h);
+    }
+
+    void bars(int[] px, int w, int h) {
+        int[] rows = new int[h], cols = new int[w];
+        for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) {
+            if (lit(px[y * w + x])) { rows[y]++; cols[x]++; }
+        }
+        bars(px, w, h, BarEdge.of(cols, h), BarEdge.of(rows, w));   // a few lit pixels (a logo, noise) do not count as picture
+    }
+
+    BarEdge edgeX = new BarEdge(), edgeY = new BarEdge();
+
+    void bars(int[] px, int w, int h, float nx, float ny) {
+        float[][] colors = glow.gap() ? Glow.colors(px, w, h, bakedX(), bakedY()) : null;
+        runOnUiThread(() -> {
+            float oy = barY, ox = barX;
+            long at = android.os.SystemClock.uptimeMillis();
+            boolean trust = false;
+            if (at - barAt >= 240) {
+                barAt = at;
+                if (ny >= 0) barY = edgeY.see(ny);
+                if (nx >= 0) barX = edgeX.see(nx);
+                trust = (ny >= 0 || nx >= 0) && ++barFrames == 10;
+            }
+            onEdge = barY >= 0.02f ? Math.abs(ny - barY) < 0.0022f : Math.abs(nx - barX) < 0.0022f;
+            if (Math.abs(barY - oy) > 0.0004f || Math.abs(barX - ox) > 0.0004f || trust) fit();
+            if (colors == null || glow.getVisibility() != View.VISIBLE || !glow.gap()) return;
+            glow.go(colors);
+            App.main.removeCallbacks(glowStep);
+            App.main.post(glowStep);
+        });
     }
 
     void cycleZoom() {
         zoom = (zoom + 1) % ZOOMS.length;
-        if (zoom != 0) { App.main.removeCallbacks(barLoop); App.main.post(barLoop); }   // it stops by itself once Fit is back
+        startBars();
         fit();
         say(App.t(R.string.player_zoom_say, App.t(ZOOMS[zoom])));
         refreshChips();
@@ -1591,8 +1809,8 @@ public class PlayerActivity extends Activity {
         pending = Math.max(0, dur == C.TIME_UNSET ? to : Math.min(to, dur - 1000));
         App.main.removeCallbacks(commit);
         App.main.postDelayed(commit, 400);
-        say(clock(pending));
-        showControls();
+        say(clock(pending) + (dur == C.TIME_UNSET ? "" : " / " + clock(dur)));   // the time alone, the controls stay away
+        if (controls.getVisibility() == View.VISIBLE) update();
     }
 
     final Runnable commit = this::commitSeek;
@@ -1601,7 +1819,8 @@ public class PlayerActivity extends Activity {
         App.main.removeCallbacks(commit);
         if (pending >= 0 && player != null) player.seekTo(pending);
         pending = -1;
-        update();
+        if (player != null && player.getPlayWhenReady() && controls.getVisibility() == View.VISIBLE) hideControls();   // straight back to the picture; paused, they stay
+        else update();
     }
 
     static final long[] RETRY_WAIT = {2000, 4000, 8000, 15000, 30000};
@@ -1662,8 +1881,21 @@ public class PlayerActivity extends Activity {
         controls.setVisibility(View.GONE);
     }
 
+    String lineText = "";
+
+    /** The line under the title: what is picked, and when the video will be over (from where it is now, at the speed it plays). */
+    void showLine() {
+        long dur = player.getDuration(), pos = pending >= 0 ? pending : player.getCurrentPosition();
+        String end = dur == C.TIME_UNSET || dur < 60000 || player.isCurrentMediaItemLive() ? "" : App.t(R.string.player_ends_at,
+            android.text.format.DateFormat.getTimeFormat(this).format(new java.util.Date(System.currentTimeMillis() + (long) (Math.max(0, dur - pos) / player.getPlaybackParameters().speed))));
+        String line = lineText.isEmpty() || end.isEmpty() ? lineText + end : lineText + "  \u00B7  " + end;
+        if (!line.contentEquals(epLine.getText())) epLine.setText(line);
+        epLine.setVisibility(line.isEmpty() ? View.GONE : View.VISIBLE);
+    }
+
     void update() {
         if (player == null) return;
+        if (controls.getVisibility() == View.VISIBLE) showLine();
         boolean playing = player.getPlayWhenReady() && player.getPlaybackState() != Player.STATE_ENDED;
         playPause.setImageResource(playing ? R.drawable.ic_p_pause : R.drawable.ic_p_play);
         long dur = player.getDuration(), pos = pending >= 0 ? pending : player.getCurrentPosition();
@@ -1691,6 +1923,7 @@ public class PlayerActivity extends Activity {
     }
 
     @Override public boolean dispatchKeyEvent(KeyEvent e) {
+        keyAt = android.os.SystemClock.uptimeMillis();
         if (Home.holdBack(this, e)) return true;
         if (player == null) return super.dispatchKeyEvent(e);
         if (panel != null) {   // the Episodes list: normal focus keys, Back closes it
@@ -1909,10 +2142,39 @@ public class PlayerActivity extends Activity {
             if (type == C.TRACK_TYPE_TEXT) syncFor(picks.get(i) == null ? null : picks.get(i).mediaTrackGroup.getFormat(picks.get(i).trackIndices.get(0)));
             // A language picked for the audio becomes the one every next video starts in, when it has it
             if (type == C.TRACK_TYPE_AUDIO && picks.get(i) != null) {
-                String lang = picks.get(i).mediaTrackGroup.getFormat(picks.get(i).trackIndices.get(0)).language;
-                if (lang != null && !lang.isEmpty() && !lang.equals("und")) App.prefs.edit().putString("audioLang", lang).apply();
+                String lang = langs.get(i).equals("und") ? "" : langs.get(i), called = lang.isEmpty() ? plain.get(i) : new Locale(lang).getDisplayLanguage(Locale.ENGLISH);
+                if (!lang.isEmpty()) App.prefs.edit().putString("audioLang", lang).apply();
+                keepAudio(called, lang);
+                if (WebActivity.active != null) WebActivity.active.trackPicked(called);
             }
         });
+    }
+
+    History.Entry ownAudio;   // this title's card, when a language was picked for it before; null once it was looked at
+
+    void keepAudio(String label, String lang) {
+        savePosition();   // makes the title's card when it has none yet (it comes after 10 s of play)
+        Intent in = getIntent();
+        History.saveAudio(in.getStringExtra("site"), in.getStringExtra("pageTitle"), in.getStringExtra("imdb"), label, lang);
+    }
+
+    /** At the start: the track picked for this title before, when only its name tells it apart (a stream that gives its tracks no language code). */
+    void restoreAudio(Tracks tracks) {
+        if (ownAudio == null || !tracks.containsType(C.TRACK_TYPE_AUDIO)) return;
+        History.Entry own = ownAudio;
+        ownAudio = null;
+        if (!own.audioLang.isEmpty()) return;   // the player started in it by its code
+        int n = 0;
+        for (Tracks.Group g : tracks.getGroups()) {
+            if (g.getType() != C.TRACK_TYPE_AUDIO) continue;
+            for (int t = 0; t < g.length; t++) {
+                if (!g.isTrackSupported(t)) continue;
+                if (!labelOf(g.getTrackFormat(t), R.string.player_audio_n, ++n).equalsIgnoreCase(own.audio)) continue;
+                if (!g.isTrackSelected(t)) player.setTrackSelectionParameters(player.getTrackSelectionParameters().buildUpon()
+                    .clearOverridesOfType(C.TRACK_TYPE_AUDIO).addOverride(new TrackSelectionOverride(g.getMediaTrackGroup(), t)).build());
+                return;
+            }
+        }
     }
 
     // ---- seasons and episodes ----
@@ -2070,6 +2332,16 @@ public class PlayerActivity extends Activity {
         labels.add(App.t(R.string.player_zoom_now, App.t(ZOOMS[zoom])));
         acts.add(this::cycleZoom);
         icons.add(R.drawable.ic_p_zoom);
+        if (zoom == 0) {
+            labels.add(App.t(R.string.player_ambient_now, App.t(ambient() ? R.string.player_on : R.string.player_off)));
+            acts.add(() -> { App.prefs.edit().putBoolean("ambient", !ambient()).apply(); fit(); startBars(); });
+            icons.add(R.drawable.ic_p_sun);
+            if (feed != null) {
+                labels.add(App.t(R.string.player_light_timing) + ": " + Subs.lightLabel());
+                acts.add(() -> Subs.lightPanel(this));
+                icons.add(R.drawable.ic_p_sun);
+            }
+        }
         labels.add(App.t(R.string.player_debug_now, App.t(debugOn ? R.string.player_on : R.string.player_off)));
         acts.add(() -> setDebug(!debugOn));
         icons.add(R.drawable.ic_info);
@@ -2403,6 +2675,7 @@ public class PlayerActivity extends Activity {
         WebActivity page = WebActivity.active;
         if (page == null) return;
         page.rememberAudio(label);
+        keepAudio(label, "");
         carryMs = player.getCurrentPosition();   // the same episode in the other language: carry on from here
         carryAt = SystemClock.elapsedRealtime();
         if (!key.isEmpty()) {
@@ -2958,6 +3231,7 @@ public class PlayerActivity extends Activity {
     @Override public void onPictureInPictureModeChanged(boolean in, android.content.res.Configuration c) {
         super.onPictureInPictureModeChanged(in, c);
         inPip = in;
+        fit();
         if (debug != null) debug.setVisibility(debugOn && !in ? View.VISIBLE : View.GONE);
         if (in) {
             closePanel();
@@ -2971,6 +3245,7 @@ public class PlayerActivity extends Activity {
         super.onStart();
         offScreen = false;
         if (debugOn && player != null) debugTick.run();
+        startBars();
     }
 
     @Override protected void onStop() {
@@ -3099,8 +3374,10 @@ public class PlayerActivity extends Activity {
         App.main.removeCallbacks(hideNotice);
         if (booster != null) { booster.release(); booster = null; }
         if (voices != null) { voices.release(); voices = null; }
+        dropFeed();
         if (player != null) { player.release(); player = null; }
         if (previousProxy != null) ProxySelector.setDefault(previousProxy);
         super.onDestroy();
+        if (frames != null) frames.quitSafely();
     }
 }
