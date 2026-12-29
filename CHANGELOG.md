@@ -132,6 +132,34 @@ Only the current version is kept here: each `vX.Y.Z` tag publishes the TV and An
 - 日本語化: 文字列リソース571件に追随（新規「ソース」画面の33件を翻訳、改称に伴う21件を変更、削除された13件を除去）。邦題表示（Wikidata）・ジャンル名等の日本語化も従来どおり維持。
 - 上流が git 履歴を作り直したため、当リポジトリも新しい上流履歴を土台に再構築しました（旧履歴はブランチ archive/fmhyplay-line に保全）。
 
+## 2.38.0
+
+### ✨ New
+- **Pinch to zoom in the player**: two fingers make the picture larger (up to 300%) or smaller (down to 50%) and move it about. The ambient light follows it. Close to its normal size it snaps back to Fit.
+
+### 🐛 Fixed
+- **Windows: the player no longer crashes** a few seconds into a video.
+- **Windows: the loading screen stays up** until the player opens, instead of the site's page showing through.
+- **Windows: updates arrive on networks where they failed**: the check and the download now try again. For this one, run the new `AnantPlay-Windows-Setup.exe` once.
+
+## 2.37.0
+
+### ✨ New
+- **Works on older TVs**: Android 5.1 and Fire OS 5 can now install AnantPlay, with the same two APKs (#57).
+- **Next site by itself**: when a site has no stream, only a preview, or a video that never starts, the next one is tried. A button in the player does it too (#61).
+- **MUBI** among the platforms on Movies (#62).
+- **The player shows more**: when the film ends, in 12-hour time, and which site and server it plays from.
+
+### 🔧 Changed
+- **Films start sooner**: the site loads while you read the title page, and the start of the film is fetched ahead.
+- **Subtitles stay on in a series**: the track you pick, or Off, is kept for the next episodes.
+- **Subtitle sync is steadier**: it moves the lines only when a new place clearly fits the last minutes better.
+
+### 🐛 Fixed
+- **An advert no longer takes the film's place**: on some sites the player got the advert, failed and closed.
+- **18+ stays in its tab**: what you play from there no longer shows in Continue watching on Home, and the tab appears at once when you turn it on.
+- **Anime with one long run** opens on its episode page again instead of the site's search.
+
 ## 2.36.0
 
 ### ✨ New

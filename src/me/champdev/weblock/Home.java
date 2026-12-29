@@ -116,7 +116,8 @@ public class Home extends Activity {
         col.setClipToPadding(false);
         col.setClipChildren(false);   // grown cards and their rings draw past their rows
         sv.addView(col);
-        sv.setOnScrollChangeListener((v, x, y, ox, oy) -> nearEnd());
+        if (Old.SDK >= 23) sv.setOnScrollChangeListener((v, x, y, ox, oy) -> nearEnd());
+        else sv.getViewTreeObserver().addOnScrollChangedListener(this::nearEnd);
         if (App.tv) sv.getViewTreeObserver().addOnGlobalFocusChangeListener((old, now) -> { if (now != null && now != col && inside(now, col)) lastCard = now; });
         if (!App.tv && tabs()) {
             // Pull down at the top of a tab to load it again
@@ -174,7 +175,7 @@ public class Home extends Activity {
         skipFocus = back;
         if (back) {   // the page holds the focus (unseen) while it is redrawn, so it never flashes on the rail's first button
             col.setFocusable(true);
-            col.setDefaultFocusHighlightEnabled(false);
+            Old.noHighlight(col);
             col.requestFocus();
         }
         build();
@@ -242,7 +243,7 @@ public class Home extends Activity {
     // pointer that has a long press, or the item under it in a list or grid.
     @Override public boolean dispatchGenericMotionEvent(android.view.MotionEvent e) {
         if (super.dispatchGenericMotionEvent(e)) return true;
-        if (e.getActionMasked() != android.view.MotionEvent.ACTION_BUTTON_PRESS
+        if (Old.SDK < 23 || e.getActionMasked() != android.view.MotionEvent.ACTION_BUTTON_PRESS
             || e.getActionButton() != android.view.MotionEvent.BUTTON_SECONDARY) return false;
         View target = null;
         android.widget.AdapterView<?> list = null;
@@ -299,7 +300,7 @@ public class Home extends Activity {
         if (keep) {
             rememberPlace(f);
             col.setFocusable(true);   // the page holds the focus (unseen) while it is redrawn, as in onResume
-            col.setDefaultFocusHighlightEnabled(false);
+            Old.noHighlight(col);
             col.requestFocus();
         }
         skipFocus = keep;
@@ -448,6 +449,7 @@ public class Home extends Activity {
      * a phone the tabs along the bottom, and on the tab screens the top bar. A page on top of the tabs (title, search, a list) goes Home on a tab press.
      */
     View withNav(View content) {
+        inNav = content;
         tabViews.clear();
         tabBar = tabBar();
         LinearLayout root = new LinearLayout(this);
@@ -522,19 +524,7 @@ public class Home extends Activity {
         List<Events.Event> live = eventsNow(now, null);
         eventRow(App.t(R.string.home_live_now), Events.top(live, 15), now);
 
-        List<History.Entry> history = watching(live);
-        if (!history.isEmpty()) {
-            col.addView(heading(App.t(R.string.home_continue_watching)));
-            LinearLayout row = row();
-            for (History.Entry e : history.subList(0, Math.min(10, history.size()))) row.addView(historyCard(e));
-            if (history.size() > 10) {   // More: all of them as a grid
-                View more = moreCard(v -> startActivity(new Intent(this, PlatformActivity.class).putExtra("platform", "watching")));
-                more.setLayoutParams(cardParams(App.tv ? 168 : 190, App.tv ? 94 : 108));
-                row.addView(more);
-            }
-            // older cards (no catalog title kept): looked up quietly, a few a run, so a press opens their page at once
-            for (History.Entry e : history) if (e.id.isEmpty() && looked.size() < 4 && looked.add(e.title)) catalogTitle(e, false);
-        }
+        watchingRow(watching(live));
 
         List<Sites.Site> favs = Sites.favorites();
         if (!favs.isEmpty()) {   // only once something is marked (Add a site is also in Settings, Sites)
@@ -948,7 +938,7 @@ public class Home extends Activity {
             });
             t.setBackground(rounded(0, dp(12)));
             focusable(t, dp(12));
-            if (App.tv) t.setForeground(null);   // the focus ring is in the background (styleTabs): the shared one does not draw on these
+            if (App.tv) Old.foreground(t, null);   // the focus ring is in the background (styleTabs): the shared one does not draw on these
             t.setOnClickListener(v -> selectTab(n));
             bar.addView(t);
         }
@@ -1079,7 +1069,7 @@ public class Home extends Activity {
         page.scrollTo(0, 0);
         if (App.tv) {   // the focus leaves the rail at this press: the page holds it, unseen, until its first card is there
             col.setFocusable(true);
-            col.setDefaultFocusHighlightEnabled(false);
+            Old.noHighlight(col);
             col.requestFocus();
         }
         col.post(() -> {
@@ -1255,7 +1245,7 @@ public class Home extends Activity {
     void platformRow(String kind) {
         col.addView(heading(App.t(R.string.home_platforms)));
         LinearLayout row = row();
-        for (String[] s : Catalog.services(App.region()))
+        for (String[] s : Catalog.services(App.region())) if (!s[0].equals(Catalog.FILMS_ONLY) || !kind.equals("series"))
             row.addView(platformTile(s[1], s[2], v -> startActivity(new Intent(this, PlatformActivity.class).putExtra("platform", s[0]).putExtra("kind", kind))));
         if (firstCard == null) firstCard = row.getChildAt(0);   // the remote opens here: on New, further down, the studios and film series were scrolled away
     }
@@ -1903,6 +1893,7 @@ public class Home extends Activity {
     // Menu for 10 seconds on a tab screen, or 10 taps on the logo, shows it until the app leaves the screen (App
     // clears that); doing it again locks it again. The permanent switch wins while it is on.
 
+    View inNav;   // what the tab bar is around: the page, or a screen's own box
     boolean navMature;   // the tab bar was drawn with the 18+ tab in it
     int aboutTaps;
     long tappedAt;
@@ -2053,10 +2044,10 @@ public class Home extends Activity {
 
     /** The page again inside a fresh tab bar (the 18+ tab in or out of it); the page and its scroll are kept. */
     void refreshNav() {
-        if (!tabs() || page == null) return;
-        android.view.ViewGroup parent = (android.view.ViewGroup) page.getParent();
-        if (parent != null) parent.removeView(page);
-        setContentView(withNav(page));
+        if (inNav == null) return;
+        android.view.ViewGroup parent = (android.view.ViewGroup) inNav.getParent();
+        if (parent != null) parent.removeView(inNav);
+        setContentView(withNav(inNav));
     }
 
     static String matureView = "";   // the 18+ tab's view: "" live channels and videos, "movie" or "series"
@@ -2154,6 +2145,9 @@ public class Home extends Activity {
             cardW = App.tv ? 220 : 156;
             cardH = App.tv ? 92 : 62;
         }
+        List<History.Entry> seen = watching(new ArrayList<>());
+        seen.removeIf(e -> e.type.equals("series") != type.equals("series"));
+        watchingRow(seen);
         firstCard = null;   // the remote opens on the first poster, not on a site
         brandRow(App.t(R.string.home_studios), "", "mature", null);
         if (type.equals("movie")) brandRow(App.t(R.string.home_film_series), "", "matureseries", null);
@@ -3414,7 +3408,7 @@ public class Home extends Activity {
         boolean ads = AdBlock.enabled();
         if (warpChip != null) {
             warpChip.setText("");   // the icon's colour says it; words would push the bar's other buttons off the screen
-            warpChip.setTooltipText(label);
+            Old.tooltip(warpChip, label);
             warpChip.setContentDescription(label);
             iconize(warpChip, icon, color);
             warpChip.setCompoundDrawablePadding(0);
@@ -3553,15 +3547,33 @@ public class Home extends Activity {
         }
     }
 
-    /** Continue watching, newest first: all that is kept (Home shows 10, its More the rest). `live`: the matches on now. */
+    /**
+     * Continue watching, newest first: all that is kept (Home shows 10, its More the rest). `live`: the matches on now.
+     * What was opened from the 18+ tab (or on an 18+ site) is there only, everything else is everywhere but there.
+     */
     static List<History.Entry> watching(List<Events.Event> live) {
         // Matches and channels are not Continue watching (entries kept from before they were left out): a live site, or one a match links to
         java.util.Set<String> matchHosts = new java.util.HashSet<>();
         for (Events.Event e : live) for (String[] l : e.links) matchHosts.add(Sites.hostOf(l[1]));
         List<History.Entry> history = History.list();
         // a host a match links to counts only when it is no general streaming site (its films stay)
-        history.removeIf(e -> e.siteUrl != null && (Sites.live(e.siteUrl) || Sites.adultSite(e.siteUrl) || matchHosts.contains(Sites.hostOf(e.siteUrl)) && !Sites.general(e.siteUrl)));   // 18+ sites: never on Home
+        history.removeIf(e -> e.siteUrl != null && (Sites.live(e.siteUrl) || (e.mature || Sites.adultSite(e.siteUrl)) != (tab == MATURE && Iptv.adultShown()) || matchHosts.contains(Sites.hostOf(e.siteUrl)) && !Sites.general(e.siteUrl)));
         return history;
+    }
+
+    /** The Continue watching row of Home and of the 18+ tab: the newest 10, then More. */
+    void watchingRow(List<History.Entry> history) {
+        if (history.isEmpty()) return;
+        col.addView(heading(App.t(R.string.home_continue_watching)));
+        LinearLayout row = row();
+        for (History.Entry e : history.subList(0, Math.min(10, history.size()))) row.addView(historyCard(e));
+        if (history.size() > 10) {   // More: all of them as a grid
+            View more = moreCard(v -> startActivity(new Intent(this, PlatformActivity.class).putExtra("platform", "watching")));
+            more.setLayoutParams(cardParams(App.tv ? 168 : 190, App.tv ? 94 : 108));
+            row.addView(more);
+        }
+        // older cards (no catalog title kept): looked up quietly, a few a run, so a press opens their page at once
+        for (History.Entry e : history) if (e.id.isEmpty() && looked.size() < 4 && looked.add(e.title)) catalogTitle(e, false);
     }
 
     View historyCard(History.Entry e) {
@@ -3693,7 +3705,7 @@ public class Home extends Activity {
         name.setEllipsize(TextUtils.TruncateAt.END);
         name.setPadding(u(10, 8), 0, 0, 0);
         // a long address shrinks to fit (down to 11sp) before it is cut, so its ending shows
-        name.setAutoSizeTextTypeUniformWithConfiguration(11, (int) sp(17, 15), 1, android.util.TypedValue.COMPLEX_UNIT_SP);
+        if (Old.SDK >= 26) name.setAutoSizeTextTypeUniformWithConfiguration(11, (int) sp(17, 15), 1, android.util.TypedValue.COMPLEX_UNIT_SP);
         top.addView(name, new LinearLayout.LayoutParams(0, -2, 1));
         card.addView(top);
         TextView tags = text(!s.tags.isEmpty() ? s.tags : s.name.equalsIgnoreCase(domain) ? "" : s.name, sp(12, 11), MUTED, false);
@@ -3860,7 +3872,7 @@ public class Home extends Activity {
     // options would not open without it.
     static void onHold(View v, View.OnLongClickListener options) {
         v.setOnLongClickListener(options);
-        v.setOnContextClickListener(options::onLongClick);
+        if (Old.SDK >= 23) v.setOnContextClickListener(options::onLongClick);
     }
 
     // Focus = a white ring and a lift; cards also grow a little (rows keep slack for it), wide rows only get the ring
@@ -3872,7 +3884,7 @@ public class Home extends Activity {
         ring.setStroke(dp(App.tv ? 3 : 2), Color.WHITE);
         StateListDrawable states = new StateListDrawable();
         states.addState(new int[]{android.R.attr.state_focused}, ring);
-        v.setForeground(new RippleDrawable(ColorStateList.valueOf(0x33FFFFFF), states, rounded(Color.WHITE, radius)));
+        Old.foreground(v, new RippleDrawable(ColorStateList.valueOf(0x33FFFFFF), states, rounded(Color.WHITE, radius)));
         v.setOnFocusChangeListener((view, has) -> {
             // not a text box, and not a view focused before it has a size (width 0 passed as "small": the search box grew off the screen)
             // only cards on the page grow: the rail's buttons keep their size (grown, the rail cut their rings)

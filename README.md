@@ -10,7 +10,7 @@
 <p align="center">
   <a href="https://github.com/Ayufa/fmhyplay-android-jp/releases/latest"><img alt="Release" src="https://img.shields.io/github/v/release/Ayufa/fmhyplay-android-jp?color=ff3b5c"></a>
   <a href="https://github.com/Ayufa/fmhyplay-android-jp/actions/workflows/build.yml"><img alt="Build" src="https://img.shields.io/github/actions/workflow/status/Ayufa/fmhyplay-android-jp/build.yml?branch=main"></a>
-  <img alt="Android 8.0+" src="https://img.shields.io/badge/Android-8.0%2B-3ddc84">
+  <img alt="Android 5.1+" src="https://img.shields.io/badge/Android-5.1%2B-3ddc84">
   <img alt="License" src="https://img.shields.io/badge/license-MIT-blue">
 </p>
 
@@ -38,7 +38,7 @@
 | `AnantPlay-TV-vX.Y.Z.apk` | Android TV、Google TV、Fire TV、TVボックス（TVランチャー項目付き） |
 | `AnantPlay-Android-vX.Y.Z.apk` | スマートフォン、タブレット |
 
-- Android 8.0（API 26）以上が必要です。
+- Android 5.1（API 22）以上が必要です。Fire OS 5 でも動作します。
 - **上流版とは署名が異なるため、上流版の上書きインストールはできません。** 上流版を使っている場合は、先にアンインストールしてからインストールしてください（設定等のデータは引き継がれません）。
 - このリポジトリのリリース同士は同じ署名なので、上書き更新できます。
 
@@ -58,6 +58,7 @@
 - 映画・シリーズタブで言語とジャンルのチップを組み合わせて絞り込み、映画タブにはスタジオ行も表示（上流 v2.30.0〜）
 - 「軽量ページ」（GIF・背景動画・モーション効果を省いてサイトを高速表示）と、サイト側プレイヤーのまま再生する AnantPlayer オフ切替（上流 v2.29.0〜）
 - キッズ専用タブ、映画シリーズ（コレクション）表示、アニメのジャンル別行、プレイヤーのアンビエントライト（周囲の余白が映像の色で光る）と終了時刻表示、タイトルごとに記憶される再生言語（上流 v2.34.0〜v2.36.0）
+- Android 5.1 / Fire OS 5 対応、再生できないサイトから次のサイトへの自動切替とプレイヤー内の「次のサイト」ボタン、終了時刻の12時間表示と再生元サイト・サーバーの表示、プレイヤーのピンチズーム（50〜300%、アンビエントライトも追随）（上流 v2.37.0〜v2.38.0）
 - アダルトコンテンツ専用の隠しタブ「18+」（ライブ／動画／映画／シリーズ。表示方法はユーザーガイド参照。上流 v2.30.0〜）
 
 詳しい使い方は上流の [ドキュメント](https://anantplay.github.io/android/) と [ユーザーガイド](https://anantplay.github.io/android/guide.html) を参照してください。
