@@ -146,4 +146,8 @@
     <string name="title_move">移動</string>
     <string name="title_move_tv">左右で移動、OKで決定</string>
     <string name="title_move_phone">移動先の手前にあるサイトをタップ</string>
+    <string name="web_next_site">次のサイト</string>
+    <string name="web_site_n">%1$s  ·  サイト %2$d / %3$d</string>
+    <string name="web_next_site_tv">右: 次のサイト</string>
+    <string name="web_no_site_played">%1$d件のサイトすべてで再生できませんでした</string>
 </resources>
