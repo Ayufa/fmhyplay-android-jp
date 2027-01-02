@@ -70,7 +70,6 @@
     <string name="search_channels_for">Canais: %1$s</string>
     <string name="search_sites_n">"Sites  ·  %1$d"</string>
     <string name="search_sites_cut">"Sites  ·  %1$d (mostrando %2$d)"</string>
-    <string name="search_searching">Buscando filmes e séries…</string>
     <string name="title_no_site">Nenhum site disponível</string>
     <string name="title_watch_on">"▶  Assistir em %1$s"</string>
     <string name="title_in_list">"✓  Na Minha lista"</string>
@@ -148,6 +147,5 @@
     <string name="title_move_phone">Toque no site antes do qual ele vai</string>
     <string name="web_next_site">Próximo site</string>
     <string name="web_site_n">%1$s  ·  site %2$d de %3$d</string>
-    <string name="web_next_site_tv">Direita: próximo site</string>
     <string name="web_no_site_played">Nenhum dos %1$d sites conseguiu reproduzir</string>
 </resources>

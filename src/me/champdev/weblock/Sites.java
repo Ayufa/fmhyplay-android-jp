@@ -64,6 +64,7 @@ final class Sites {
     /** Re-read the table after a refresh brought a new one. */
     static synchronized void reloadDeeplinks() {
         deeplinks = null;
+        checked = null;
         ruleCache.clear();
         checkedAt = 0;   // the sources changed: the next look at the site lists goes to the files
     }
@@ -102,6 +103,25 @@ final class Sites {
     static boolean stable(String siteUrl) {
         org.json.JSONObject site = rules(siteUrl);
         return site != null && site.optBoolean("stable");
+    }
+
+    private static org.json.JSONObject checked;   // the scraper's daily check, by site name: {"movy": {"movie": 0, "episode": 2}} = checks in a row without a video
+
+    /** 1 = a video started there at the last check, -1 = none did two checks in a row, 0 = not known. `kind`: movie, episode or anime. */
+    static synchronized int works(String siteUrl, String kind) {
+        if (checked == null) checked = checked(Sources.read(Sources.working()), System.currentTimeMillis() / 1000);
+        org.json.JSONObject s = checked.optJSONObject(name(hostOf(siteUrl)));
+        int missed = s == null ? 1 : s.optInt(kind, 1);
+        return missed == 0 ? 1 : missed >= 2 ? -1 : 0;
+    }
+
+    /** The check's sites; none when it is over a week old (the job stopped: sites have changed since). */
+    static org.json.JSONObject checked(String json, long now) {
+        try {
+            org.json.JSONObject o = new org.json.JSONObject(json);
+            if (now - o.optLong("at") < 7 * 86400) return o.getJSONObject("sites");
+        } catch (JSONException none) { }
+        return new org.json.JSONObject();
     }
 
     /** Whether the site's anime address says Sub or Dub. */
@@ -358,6 +378,29 @@ final class Sites {
         return false;
     }
 
+    /**
+     * Your favourites, then the list's other sites, each site once. A favourite the list has at another address by now is shown at the
+     * list's one (it moved); one that is a mirror of the list's stays as you saved it.
+     */
+    static List<Site> merged(List<Site> favs, List<Site> row) {
+        List<Site> out = new ArrayList<>(), rest = new ArrayList<>(row);
+        java.util.Set<String> seen = new java.util.HashSet<>();
+        for (Site f : favs) {
+            Site l = null;   // the list's entry for it: by address, as one of its mirrors, by name
+            for (Site s : rest) if (s.url.equals(f.url)) l = s;
+            boolean exact = l != null;
+            for (Site s : rest) if (l == null && s.mirrors.contains(f.url)) l = s;
+            for (Site s : rest) if (l == null && s.key().equals(f.key())) l = s;
+            if (seen.contains(f.key()) && !exact) continue;   // the same site starred twice
+            seen.add(f.key());
+            if (l != null) seen.add(l.key());
+            rest.remove(l);
+            out.add(l == null || exact || l.mirrors.contains(f.url) ? f : l);
+        }
+        out.addAll(rest);
+        return out;
+    }
+
     static String readAll(InputStream in) throws IOException {
         try (InputStream src = in) {   // closed also when the read fails half way
             ByteArrayOutputStream buf = new ByteArrayOutputStream();
@@ -440,7 +483,7 @@ final class Sites {
     }
 
     static boolean isFavorite(String url) {
-        for (Site s : favorites()) if (s.url.equals(url)) return true;
+        for (Site s : favorites()) if (same(s.url, url)) return true;   // also once it moved: its card is the list's new address (merged)
         return false;
     }
 
@@ -450,7 +493,7 @@ final class Sites {
             JSONArray a = new JSONArray(App.prefs.getString("favs", "[]")), kept = new JSONArray();
             boolean removed = false;
             for (int i = 0; i < a.length(); i++) {
-                if (a.getJSONObject(i).getString("url").equals(site.url)) removed = true;
+                if (same(a.getJSONObject(i).getString("url"), site.url)) removed = true;
                 else kept.put(a.get(i));
             }
             if (!removed) {   // newest first in Favorites, next to the + button

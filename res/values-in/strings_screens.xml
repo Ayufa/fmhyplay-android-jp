@@ -70,7 +70,6 @@
     <string name="search_channels_for">Saluran: %1$s</string>
     <string name="search_sites_n">"Situs  ·  %1$d"</string>
     <string name="search_sites_cut">"Situs  ·  %1$d (menampilkan %2$d)"</string>
-    <string name="search_searching">Mencari film dan serial…</string>
     <string name="title_no_site">Tidak ada situs</string>
     <string name="title_watch_on">"▶  Tonton di %1$s"</string>
     <string name="title_in_list">"✓  Di Daftar saya"</string>
@@ -148,6 +147,5 @@
     <string name="title_move_phone">Ketuk situs yang akan didahuluinya</string>
     <string name="web_next_site">Situs berikutnya</string>
     <string name="web_site_n">%1$s  ·  situs %2$d dari %3$d</string>
-    <string name="web_next_site_tv">Kanan: situs berikutnya</string>
     <string name="web_no_site_played">Tidak satu pun dari %1$d situs bisa memutarnya</string>
 </resources>

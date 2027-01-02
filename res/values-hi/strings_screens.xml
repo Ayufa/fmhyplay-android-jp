@@ -70,7 +70,6 @@
     <string name="search_channels_for">चैनल: %1$s</string>
     <string name="search_sites_n">"साइटें  ·  %1$d"</string>
     <string name="search_sites_cut">"साइटें  ·  %1$d (%2$d दिख रही हैं)"</string>
-    <string name="search_searching">फ़िल्में और सीरीज़ खोजी जा रही हैं…</string>
     <string name="title_no_site">कोई साइट उपलब्ध नहीं</string>
     <string name="title_watch_on">"▶  %1$s पर देखें"</string>
     <string name="title_in_list">"✓  मेरी लिस्ट में"</string>
@@ -148,6 +147,5 @@
     <string name="title_move_phone">जिस साइट से पहले रखना है उसे टैप करें</string>
     <string name="web_next_site">अगली साइट</string>
     <string name="web_site_n">%1$s  ·  साइट %2$d / %3$d</string>
-    <string name="web_next_site_tv">दायाँ बटन: अगली साइट</string>
     <string name="web_no_site_played">%1$d में से कोई साइट इसे नहीं चला सकी</string>
 </resources>
