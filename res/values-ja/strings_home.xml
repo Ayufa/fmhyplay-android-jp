@@ -291,4 +291,21 @@
     <string name="aio_default">組み込み</string>
     <string name="home_min_left">あと%1$d分</string>
     <string name="home_hour_min_left">あと%1$d時間%2$d分</string>
+    <string name="arrange_section">ホームとメニュー</string>
+    <string name="arrange_start">起動時に開くタブ</string>
+    <string name="arrange_start_help">最初に表示されるタブです。戻る操作でもここへ戻ります。</string>
+    <string name="arrange_rows">ホームの行</string>
+    <string name="arrange_rows_help">ホームに表示する行と、その順序を選べます。</string>
+    <string name="arrange_menu">メニュー</string>
+    <string name="arrange_menu_help">メニューに表示するタブと、その順序を選べます。</string>
+    <string name="arrange_hero">トップ画像</string>
+    <string name="arrange_all">すべて表示中</string>
+    <string name="arrange_hidden">%1$d件 非表示</string>
+    <string name="arrange_on">表示</string>
+    <string name="arrange_off">非表示</string>
+    <string name="arrange_up">%1$s を上へ移動</string>
+    <string name="arrange_down">%1$s を下へ移動</string>
+    <string name="mdb_help">自分用の無料APIキー（mdblist.com の Preferences、API Access で取得）です。ポスターに IMDb と Rotten Tomatoes の評価が表示されます。空欄でオフ。</string>
+    <string name="mdb_bad_key">このキーはMDBListで確認できませんでした</string>
+    <string name="mdb_no_answer">MDBList から応答がありませんでした。少し待ってからもう一度お試しください</string>
 </resources>

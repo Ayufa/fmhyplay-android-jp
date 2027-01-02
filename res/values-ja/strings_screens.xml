@@ -70,7 +70,6 @@
     <string name="search_channels_for">チャンネル: %1$s</string>
     <string name="search_sites_n">"サイト  ·  %1$d"</string>
     <string name="search_sites_cut">"サイト  ·  %1$d（%2$d 件を表示中）"</string>
-    <string name="search_searching">映画とシリーズを検索中…</string>
     <string name="title_no_site">利用できるサイトがありません</string>
     <string name="title_watch_on">"▶  視聴： %1$s"</string>
     <string name="title_in_list">"✓  マイリストに追加済み"</string>
@@ -148,6 +147,5 @@
     <string name="title_move_phone">移動先の手前にあるサイトをタップ</string>
     <string name="web_next_site">次のサイト</string>
     <string name="web_site_n">%1$s  ·  サイト %2$d / %3$d</string>
-    <string name="web_next_site_tv">右: 次のサイト</string>
     <string name="web_no_site_played">%1$d件のサイトすべてで再生できませんでした</string>
 </resources>
